@@ -643,3 +643,6 @@ Grouping, by my reading and NOT yet reproduced: (1) a line the company files tha
 
 ### Plan for set 2 coverage written (2026-11-14, unapproved)
 `~/Claude/2026-11-14-tradingagents-coverage-second-list-plan.md`: groups 1 to 3, decisions C1 to C4. Nothing built.
+
+### Set 2 coverage plan approved (user, 2026-11-14: "use your recomendations for decisions")
+C1 yes, C2 yes with its boundary, C3 yes, C4 install once at the end (asked for then). Plan copied to `docs/loop/2026-11-14-coverage-second-list-plan.md`. A goal to run it was written for the user to paste; the build has not started.
