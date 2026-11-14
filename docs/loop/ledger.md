@@ -628,3 +628,15 @@ Script kept as `docs/loop/lean_test_2026-11-13.py`. For each of 140 saved views 
 Both lists: as the app computed, Attractive/Fair/Unattractive 30/10/100, direction right 67 of 130 (52%), rank of gap against result +0.10. Half the change: 46/31/63, 54 of 109 (50%), rank 0.00. Multiple held: 71/28/41, 51 of 112 (46%), rank -0.12. Same order on each list separately (set 1: 58, 54, 48%; set 2: 44, 43, 42%).
 Finding: removing the assumed fall in the multiple removes the lean (100 Unattractive down to 41) and makes the calls no better, slightly worse. The lean is not what makes the view wrong. The analysts' multiples carry a little information; price-follows-earnings carries none.
 What this says about the yardstick: over three months in one period, no version of the view separates winners from losers. A valuation priced one to two years out cannot be tuned on it, and a change to how the view is formed could not be shown to help or hurt.
+
+### Cycle 2, coverage on set 2: free read of the 35 stopped runs (user: "yes", 2026-11-14)
+Required checks that stopped each company (every date unless noted), from the saved `evidence_quality` records:
+- BKNG (4): core statements, "Missing or incompatible statements: Net Income".
+- NEE (4): core statements, Revenue missing; also cash-flow perimeter.
+- TJX (4): core statements, Revenue missing (quarter end 2026-05-02).
+- XOM (4): "no statement evidence filed by" the date; nothing was read at all.
+- AXP (4), BAC (4): obligation perimeter, "unrestricted cash is not established under the tags read"; BAC also cash-flow perimeter.
+- PG (4): equity movement does not reconcile (noncontrolling interest, currency translation); lease principal payments.
+- TMO (3): lease/equipment principal payments not established (the McDonald's case).
+- TMUS (4): borrowings and equipment not established; filed liabilities sum not readable.
+Grouping, by my reading and NOT yet reproduced: (1) a line the company files that the app does not read: BKNG, NEE, TJX, XOM, 16 runs; (2) cash for a lender or card company: AXP, BAC, 8 runs, same family as the JPM work; (3) a required category the filing does not state on its own: PG, TMO, TMUS, 11 runs, same family as the set 1 backlog and needing a loosened check.
