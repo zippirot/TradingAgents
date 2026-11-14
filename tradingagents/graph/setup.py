@@ -318,6 +318,11 @@ class GraphSetup:
             from tradingagents.agents.shared_valuation import prepare_with_correction
 
             checked = evidence_gate(state)
+            # A run stopped only because net debt or cash spending is not established continues when every
+            # valuation case that prices is an earnings case, which uses neither.
+            from tradingagents.agents.evidence_validation import settle_missing_figures
+            checked, settled_cases = settle_missing_figures(
+                checked, lambda trial: prepare_with_correction({**state, **trial}, self.quick_thinking_llm, SHARED_VALUATION_INPUTS))
             if state.get("prior_thesis"):
                 from tradingagents.memory.thesis import observe_conditions, render_prior_thesis
                 usable = {**state, **checked} if checked.get("evidence_quality", {}).get("status") in {"sufficient", "limited"} else {}
@@ -330,7 +335,8 @@ class GraphSetup:
             checked.update(finalize_peer_reference({**state, **checked}, get_config()))
             event = prepare_event_comparison({**state, **checked}, get_config())
             # A rejected submission gets one correction attempt by the analyst's own model.
-            scenarios = prepare_with_correction({**state, **checked}, self.quick_thinking_llm, SHARED_VALUATION_INPUTS)
+            scenarios = settled_cases or prepare_with_correction(
+                {**state, **checked}, self.quick_thinking_llm, SHARED_VALUATION_INPUTS)
             return {**checked, "shared_valuation_scenarios": scenarios, "event_comparison": event}
 
         add_node("Evidence Check", evidence_with_scenarios)

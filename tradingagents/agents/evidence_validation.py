@@ -292,7 +292,16 @@ def financial_kind(package) -> str | None:
     return next((kind for kind, marks in _FINANCIAL_TAGS.items() if tags & set(marks)), None)
 
 
-def evidence_quality(checks: list[dict], financial: str | None = None) -> dict:
+# The same two checks for any other company, when no figure in the decision uses the one that is missing: every
+# valuation case that priced is an earnings case (earnings per share times a multiple). Decided after the cases are
+# priced, by settle_missing_figures; until then the run stays stopped.
+ADVISORY_WHEN_NOT_USED = {
+    "obligation_perimeter": "Net debt is not established and no figure in this decision uses it",
+    "cash_flow_perimeter": "Cash spending is not established and no figure in this decision uses it",
+}
+
+
+def evidence_quality(checks: list[dict], financial: str | None = None, not_used: tuple[str, ...] = ()) -> dict:
     """Aggregate executed checks; omitted critical checks never imply success."""
     by_code = {}
     for check in checks:
@@ -315,7 +324,8 @@ def evidence_quality(checks: list[dict], financial: str | None = None) -> dict:
     # critical check cannot bypass this scope by claiming not_applicable.
     # An integrity check that could not be completed is said and lowers the status; it is not a valuation input, so
     # its absence does not stop the run. A failure of it (a contradiction) still does.
-    notes = {**ADVISORY_WHEN_UNAVAILABLE, **(ADVISORY_FOR_FINANCIAL if financial else {})}
+    notes = {**ADVISORY_WHEN_UNAVAILABLE, **{code: ADVISORY_WHEN_NOT_USED[code] for code in not_used},
+             **(ADVISORY_FOR_FINANCIAL if financial else {})}
     advisory = [check for check in critical if check["code"] in notes and check["status"] == "unavailable"]
     insufficient = any(check["status"] != "pass" and check not in advisory for check in critical)
     warnings = [{**check, "message": f"{notes[check['code']]}: {check['message']}"} for check in advisory] + [
@@ -330,6 +340,59 @@ def evidence_quality(checks: list[dict], financial: str | None = None) -> dict:
         "checks": list(by_code.values()),
         "warnings": list(dict.fromkeys(check["message"] for check in warnings)),
     }
+
+
+def perimeter_only_gaps(quality: dict) -> tuple[str, ...]:
+    """The net-debt and cash-spending checks, when they are unavailable and nothing else stops the run."""
+    if quality.get("status") != "insufficient":
+        return ()
+    checks = {check["code"]: check for check in quality.get("checks", [])}
+    blocking = [code for code in REQUIRED_FINANCIAL_CHECKS
+                if checks.get(code, {}).get("status") != "pass" and not (
+                    code in ADVISORY_WHEN_UNAVAILABLE and checks.get(code, {}).get("status") == "unavailable")]
+    if not blocking or any(code not in ADVISORY_WHEN_NOT_USED or checks[code]["status"] != "unavailable"
+                           for code in blocking):
+        return ()
+    return tuple(blocking)
+
+
+def decision_uses_missing(code: str, scenarios: dict) -> str | None:
+    """Why the decision needs the figure this check could not establish; None when no priced case uses it."""
+    if code not in ADVISORY_WHEN_NOT_USED:
+        return "this check is required"
+    rows = [row for row in (scenarios or {}).get("rows") or []
+            if isinstance(row, dict) and (row.get("result") or {}).get("status") == "supported"]
+    if not rows:
+        return "no valuation case priced, so the decision is not shown to stand without it"
+    if any((row.get("request") or {}).get("method") != "earnings_case"
+           or (row.get("result") or {}).get("net_obligations") is not None for row in rows):
+        return "a revenue case in this decision rests on it"
+    return None
+
+
+def settle_missing_figures(update: dict, price_cases) -> tuple[dict, dict | None]:
+    """Let a run stopped only by a missing net-debt or cash-spending figure continue when no case uses it.
+
+    ``update`` is the gate's result for a stopped run. ``price_cases`` prices the analyst's valuation cases for a
+    trial update in which those checks are advisory. The trial stands only when every case that priced is an
+    earnings case; otherwise the stop stands and says why. Returns the update to use, and the priced cases when
+    the run continues.
+    """
+    quality = update.get("evidence_quality") or {}
+    gaps = perimeter_only_gaps(quality)
+    if not gaps:
+        return update, None
+    terminal = set(review_terminal_state(quality)) - {"evidence_quality"}
+    trial = {key: value for key, value in update.items() if key not in terminal}
+    trial["evidence_quality"] = evidence_quality(quality["checks"], not_used=gaps)
+    trial["fundamentals_report"] = update.get("canonical_financial_context", "")
+    scenarios = price_cases(trial)
+    needed = {code: reason for code in gaps if (reason := decision_uses_missing(code, scenarios))}
+    if not needed:
+        return trial, scenarios
+    stopped = evidence_quality([{**check, "message": f"{check['message']}; {needed[check['code']]}"}
+                                if check["code"] in needed else check for check in quality["checks"]])
+    return {**{k: v for k, v in update.items() if k != "fundamentals_report"}, **review_terminal_state(stopped)}, None
 
 
 def review_terminal_state(quality: dict) -> dict:
