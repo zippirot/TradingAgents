@@ -29,3 +29,14 @@ def test_the_report_sets_two_labels_side_by_side():
     assert "Attractive   +12.5 points, 2 views, 1 below the market | +10.0 points, 2 views, 1 below the market" in text
     assert "direction right  2 of 3 | 1 of 3" in text and "(new | base)" in text
     assert "none" in "\n".join(outcome_check.lines(block(1.0, "0 of 0")))    # a view with no rows says so
+
+
+def test_a_named_set_is_its_own_file_and_shares_no_company_with_an_earlier_one():
+    import json
+
+    assert outcome_check.set_path(None) == outcome_check.SET
+    second = outcome_check.set_path("2")
+    assert second.name == "outcome_set_2.json"
+    first, new = json.loads(outcome_check.SET.read_text()), json.loads(second.read_text())
+    assert len(set(new["tickers"])) == 25 and not set(new["tickers"]) & set(first["tickers"])
+    assert new["dates"] == first["dates"]

@@ -1,6 +1,6 @@
 """The loop's yardstick in one command: were the app's past views right?
 
-    PYTHONPATH=$PWD python scripts/outcome_check.py run    --label NAME [--parallel 4]
+    PYTHONPATH=$PWD python scripts/outcome_check.py run    --label NAME [--set N] [--parallel 4]
     PYTHONPATH=$PWD python scripts/outcome_check.py report --label NAME [--against BASELINE]
 
 `run` analyses every company in docs/loop/outcome_set.json as of every date in it, with the code of the
@@ -25,6 +25,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SET = ROOT / "docs" / "loop" / "outcome_set.json"
 HOME = Path.home() / ".tradingagents" / "loop"
+
+
+def set_path(name: str | None) -> Path:
+    """The first set when no name is given; otherwise docs/loop/outcome_set_<name>.json. A label belongs to
+    one set: compare it only with a baseline run on the same set."""
+    return SET if not name else SET.with_name(f"outcome_set_{name}.json")
 
 
 def tag(label: str, day: str) -> str:
@@ -103,10 +109,11 @@ def main(argv=None) -> int:
     parser.add_argument("action", choices=("run", "report"))
     parser.add_argument("--label", required=True, help="a short name for this version of the code, e.g. base or the commit")
     parser.add_argument("--against", help="report only: another label to set beside this one")
+    parser.add_argument("--set", dest="chosen", help="run only: the named set, e.g. 2 for docs/loop/outcome_set_2.json")
     parser.add_argument("--parallel", type=int, default=4)
     args = parser.parse_args(argv)
     if args.action == "run":
-        return run(args.label, args.parallel, json.loads(SET.read_text()))
+        return run(args.label, args.parallel, json.loads(set_path(args.chosen).read_text()))
     report(args.label, args.against)
     return 0
 
