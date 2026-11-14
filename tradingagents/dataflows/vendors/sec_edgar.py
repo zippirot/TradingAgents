@@ -98,6 +98,9 @@ _OTHER_INCOME_CLAIMS = ("PreferredStockDividendsIncomeStatementImpact", "Dividen
                         "PreferredStockDividendsAndOtherAdjustments",
                         "UndistributedEarningsLossAllocatedToParticipatingSecuritiesBasic",
                         "ParticipatingSecuritiesDistributedAndUndistributedEarningsLossBasic")
+# Read so a bank is recognised from its own balance sheet; a filer without the line gets no empty row for it.
+_KIND_MARKS = (("Deposits", ("Deposits",)),)
+_TOP_LINE_NET_OF_INTEREST = "RevenuesNetOfInterestExpense"
 _STATEMENTS["balance_sheet"] += [
     ("Long-term Borrowings (including current)", ("LongTermDebt",)),
     ("Current Long-term Borrowings", ("LongTermDebtCurrent",)),
@@ -537,6 +540,7 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
     # Subject/history/target callers keep their existing definition contract.
     statements = {
         **_STATEMENTS,
+        "kind_marks": list(_KIND_MARKS),
         "securities_candidates": [
             (f"Unclassified Marketable Securities [{tag}]", (tag,))
             for tag in _SECURITY_CANDIDATES
@@ -590,6 +594,11 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
     ambiguous_security_metrics = set()
     for rows in statements.values():
         for metric, tags in rows:
+            if metric == "Revenue" and _eligible_records(facts, _TOP_LINE_NET_OF_INTEREST, cutoff, quarterly_spans, (),
+                                                         allowed_quarters, period_floor):
+                # A filer that states revenue net of interest expense (a bank, a card company) has that as its top
+                # line. Its contract-revenue label is a part of it (American Express) and never stands in for it.
+                tags = (_TOP_LINE_NET_OF_INTEREST, "Revenues")
             try:
                 tolerance = {}
                 if peer_revenue_definitions and metric in _PEER_CONSUMED_METRICS:
@@ -656,6 +665,8 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
         picked += [v for (end, _), v in annual.items() if end in allowed_annual]
         if not picked and metric.startswith("Unclassified Marketable Securities [") and metric not in ambiguous_security_metrics:
             continue  # Absence is unavailable, not five extra empty candidate metrics.
+        if not picked and any(metric == mark for mark, _ in _KIND_MARKS):
+            continue
         if not picked:
             identity = hashlib.sha256(f"{cik}:{as_of_date}:{metric}:missing".encode()).hexdigest()
             records[identity] = FinancialFact(fact_id=identity, metric=metric, value=None, unit="unknown",
