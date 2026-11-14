@@ -708,3 +708,6 @@ A valuation would need the annual EPS restated by the split ratio. That figure i
 - Code changed, `cycle1` against `s1end`: 3 of 20 views moved (Netflix, PepsiCo, Verizon); 1 rating moved.
 - `cycle1` against `s1rep`: 1 of 20 (Netflix). PepsiCo and Verizon moved back on the repeat.
 The change moves first-list views no more than repeating the same code does (3 against 3). The only company whose filed facts differ between `cycle1` and `s1end` is JPMorgan (the deposits line is now read and its revenue is taken from one label); its rating and view are unchanged in all three runs (Underweight, Unattractive). The bar is met on both lists.
+
+### Installed 42ba23ce: second-list coverage build (user: "Approve those", 2026-11-14)
+Staging fast-forwarded 1914d4e2 -> 42ba23ce, CI green first run (43654281879). Launcher on `claude/installed-42ba23ce`; 38 focused tests pass there; CLI starts. Production stays 268ffcf3. Also approved: short plans for the Exxon registrant link and the Booking split restatement (plans first, not built), and block 2 of the loop on view stability, starting with a free read of why Eli Lilly, Oracle and Lockheed Martin flip.
