@@ -498,6 +498,28 @@ def derive_profit_as_parent_income(profit: FinancialFact, others) -> FinancialFa
                     metric="Net Income")
 
 
+COMMON_INCOME_FORMULA = "income_available_to_common_without_other_claims_v1"
+
+
+def derive_common_income_as_net_income(numerator: FinancialFact, others) -> FinancialFact:
+    """Net income for a filer whose income statement line is the income available to common holders (Booking).
+
+    The caller establishes from the filer's tags that it has no preferred dividend and no participating
+    security. Here a noncontrolling figure refuses the bridge, and so does a consolidated profit for the same
+    period: where the filer states a profit, that route decides.
+    """
+    if (numerator.metric != "Basic Earnings Numerator" or numerator.origin != "reported" or numerator.value is None
+            or numerator.period_start is None or numerator.unit != "USD"):
+        raise ValueError("net income needs a reported income available to common holders for a period")
+    if any(f.metric in _OTHER_OWNER_METRICS and f.value for f in others):
+        raise ValueError("the filer reports a noncontrolling interest; income to common holders is not its net income")
+    if any(f.metric == "Consolidated Profit (Loss)" and f.value is not None
+           and (f.period_start, f.period_end) == (numerator.period_start, numerator.period_end) for f in others):
+        raise ValueError("the filer states a consolidated profit for the period; net income comes from that")
+    return _derived((numerator,), numerator.period_start, numerator.period_end, numerator.value,
+                    COMMON_INCOME_FORMULA, metric="Net Income")
+
+
 SHARES_FORMULA = "shares_issued_less_treasury_v1"
 
 

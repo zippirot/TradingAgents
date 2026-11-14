@@ -88,6 +88,16 @@ _BORROWING_DETAIL_METRICS = frozenset({
     "Long-term Borrowings (including current)", "Current Long-term Borrowings", "Noncurrent Long-term Borrowings",
     "Short-term Borrowings",
 })
+# A revenue line some filers use in place of the labels above. Read only when those give the filer no revenue at
+# all, one label at a time and in this order: a utility's total operating revenue, then the contract-revenue
+# line a filer may use as its sales line (TJX). The second can be part of the first (NextEra), so it comes last.
+_REVENUE_FALLBACKS = ("RegulatedAndUnregulatedOperatingRevenue", "RevenueFromContractWithCustomerIncludingAssessedTax")
+# A claim on income that ranks before or beside the common holders'. A filer that has tagged any of these in the
+# three years before the cutoff does not have "income available to common holders" equal to its net income.
+_OTHER_INCOME_CLAIMS = ("PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStock",
+                        "PreferredStockDividendsAndOtherAdjustments",
+                        "UndistributedEarningsLossAllocatedToParticipatingSecuritiesBasic",
+                        "ParticipatingSecuritiesDistributedAndUndistributedEarningsLossBasic")
 _STATEMENTS["balance_sheet"] += [
     ("Long-term Borrowings (including current)", ("LongTermDebt",)),
     ("Current Long-term Borrowings", ("LongTermDebtCurrent",)),
@@ -590,6 +600,14 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
                                          allowed_ends=allowed_quarters, period_floor=period_floor, **tolerance)
                 annual = _as_of_records(facts, tags, as_of_date, (_SPANS["annual"],), _ANNUAL_FORMS,
                                         allowed_ends=allowed_annual, period_floor=period_floor, **tolerance)
+                if metric == "Revenue" and not quarter and not annual:
+                    for other in _REVENUE_FALLBACKS:
+                        quarter = _as_of_records(facts, (other,), as_of_date, quarterly_spans,
+                                                 allowed_ends=allowed_quarters, period_floor=period_floor, **tolerance)
+                        annual = _as_of_records(facts, (other,), as_of_date, (_SPANS["annual"],), _ANNUAL_FORMS,
+                                                allowed_ends=allowed_annual, period_floor=period_floor, **tolerance)
+                        if quarter or annual:
+                            break
             except VendorUnavailableError as exc:
                 ambiguity = re.fullmatch(
                     r"SEC (?:period or unit|fact) ambiguous for .+ at (\d{4}-\d{2}-\d{2})",
@@ -700,6 +718,21 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
                 continue
             try:
                 derived = derive_profit_as_parent_income(profit, tuple(records.values()))
+            except ValueError:
+                continue
+            records[derived.fact_id] = derived
+            bridged = True
+    # A filer whose income statement line is the income available to common holders, with no profit line, no
+    # outside owner and no preferred or participating claim: that income is its net income (Booking).
+    stated = {(f.period_start, f.period_end) for f in records.values() if f.metric == "Net Income" and f.value is not None}
+    numerators = [f for f in records.values() if f.metric == "Basic Earnings Numerator" and f.value is not None
+                  and (f.period_start, f.period_end) not in stated]
+    if numerators and not any(other_owner(tag) for tag in (
+            "NetIncomeLossAttributableToNoncontrollingInterest", "MinorityInterest", *_OTHER_INCOME_CLAIMS)):
+        from tradingagents.dataflows.financial_evidence import derive_common_income_as_net_income
+        for numerator in numerators:
+            try:
+                derived = derive_common_income_as_net_income(numerator, tuple(records.values()))
             except ValueError:
                 continue
             records[derived.fact_id] = derived

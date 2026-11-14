@@ -154,6 +154,11 @@ def validate_calculation_lineage(package: EvidencePackage) -> list[str]:
                         derive_profit_as_parent_income,
                     )
                     expected = derive_profit_as_parent_income(inputs[0], package.facts)
+                elif fact.formula_id == "income_available_to_common_without_other_claims_v1" and len(inputs) == 1:
+                    from tradingagents.dataflows.financial_evidence import (
+                        derive_common_income_as_net_income,
+                    )
+                    expected = derive_common_income_as_net_income(inputs[0], package.facts)
                 elif fact.formula_id == "four_quarter_sum_v1":
                     expected = derive_ttm(inputs)
                 elif fact.formula_id == "liabilities_and_equity_less_equity_v1":
@@ -1795,7 +1800,8 @@ def cash_flow_checks(package, disclosures=None, source_precision=None, *, extrac
 
 # A share count the filing states another way (issued less treasury, or on the cover) is source-replayed like the
 # parent-income bridge: the analyst is shown it, with its inputs, in place of the empty direct-tag placeholder.
-_INCOME_BRIDGES = frozenset({"consolidated_profit_less_nci_v1", "profit_without_noncontrolling_interest_v1"})
+_INCOME_BRIDGES = frozenset({"consolidated_profit_less_nci_v1", "profit_without_noncontrolling_interest_v1",
+                             "income_available_to_common_without_other_claims_v1"})
 _SHARE_BRIDGES = frozenset({"shares_issued_less_treasury_v1", "cover_count_after_balance_v1"})
 
 
