@@ -669,3 +669,11 @@ Cause was not cash. JPMorgan passes because the app treats a recognised bank's n
 Known limit, recorded: the screen command will still say such a company stops, although a full run may now rate it.
 Suite 4,907 passed; ruff clean.
 TJX confirming runs (`s2g1`): 4 of 4 reach a rating and a view (Underweight, Unattractive; gaps -15.6, -13.1, -16.5, -6.2).
+
+### Confirming runs for groups 2 and 3 and the first list's backlog (label `s2g3`, d3702bbe, 36 runs, all exited cleanly)
+Rated 30 of 36.
+- Bank of America 4 of 4 (Overweight, Hold, Underweight, Underweight). American Express 4 of 4 (Underweight, Hold, Hold, Overweight), recognised as banks.
+- Under the group 3 rule, every priced case an earnings case: Procter & Gamble 4 of 4, Thermo Fisher 4 of 4 (the 08-03 run needed no rule), T-Mobile 4 of 4, NextEra 3 of 4, Pfizer 4 of 4, Caterpillar 05-01, McDonald's 08-03, DOCN 05-01 (the analyst valued it on earnings that day).
+- Still stopped, as the rule requires: DOCN 06-01, 07-01, 08-03 ("a revenue case in this decision rests on it"); McDonald's 06-01 and 07-01 ("no valuation case priced": the analyst's three cases were refused because its revenue, margin and share count did not reproduce its own earnings forecast); NextEra 08-03 (a second check: "Primary filing at latest statement date unavailable").
+- The report names the missing figure: the Evidence section prints "Cash spending / Net debt is not established and no figure in this decision uses it: <the filing's gap>", and the body carries "Coverage limit: ...".
+Found in these runs and fixed (test first, `tests/test_price_anchor_without_cash.py`): American Express reports had no value against the price. Its last tagged cash balance is 2023-09-30, the price record was asked to reach back to it and could not. A cash balance older than the latest earnings year is no longer the anchor. Suite 4,908; ruff clean.

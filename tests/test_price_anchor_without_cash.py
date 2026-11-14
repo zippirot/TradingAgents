@@ -28,3 +28,11 @@ def test_without_a_cash_balance_the_latest_annual_earnings_year_end_is_the_ancho
              _fact("Diluted EPS", "2025-12-31", "2025-01-01"), _fact("Diluted EPS", "2026-09-30", "2026-07-01")]
     assert price_anchor(facts) == date(2025, 12, 31)
     assert price_anchor([]) is None
+
+
+def test_a_cash_balance_older_than_the_latest_earnings_year_is_not_the_anchor():
+    """American Express, 2026-11-14: its last tagged cash balance is 2023-09-30. The price record was asked to
+    reach back to 2023, could not, and the report carried no value against the price."""
+    facts = [_fact("Cash and Equivalents", "2023-09-30"), _fact("Diluted EPS", "2024-12-31", "2024-01-01"),
+             _fact("Diluted EPS", "2025-12-31", "2025-01-01")]
+    assert price_anchor(facts) == date(2025, 12, 31)

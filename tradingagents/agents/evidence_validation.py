@@ -667,11 +667,12 @@ def price_anchor(facts):
     """
     balances = [date.fromisoformat(f["period_end"]) for f in facts
                 if f["metric"] == "Cash and Equivalents" and f.get("value") is not None and f.get("period_start") is None]
-    if balances:
-        return max(balances)
     years = [date.fromisoformat(f["period_end"]) for f in facts
              if f["metric"] == "Diluted EPS" and f.get("value") is not None and f.get("period_start")
              and 350 <= (date.fromisoformat(f["period_end"]) - date.fromisoformat(f["period_start"])).days + 1 <= 380]
+    # A cash balance from before the latest earnings year is one the filer stopped tagging (American Express).
+    if balances and (not years or max(balances) >= max(years)):
+        return max(balances)
     return max(years, default=None)
 
 
