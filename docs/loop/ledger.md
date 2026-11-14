@@ -601,3 +601,10 @@ Cycle 1 scoring started: `outcome_check.py run --label cycle1` from `~/Worktrees
 
 ### Blocks of five on rotating company lists (user, 2026-11-13: "draw up the second list and operationalize")
 Agreed: the loop runs in blocks of 5 changes, each on its own list of 25 companies; within a block a change is checked with targeted runs, and the pass rule is applied to the block's full end run against that block's own baseline. Procedure: `docs/loop/new-set-procedure.md` (what "new list" / "new set of companies" means). `outcome_check.py run --set N` reads `docs/loop/outcome_set_N.json`; test added. Set 2 drawn up (AAPL ORCL CSCO TXN INTU JNJ ABT TMO LLY BAC TRV AXP PG KO COST HD TJX BKNG UNP LMT WM XOM NEE SHW TMUS), not yet run. Bench 1c196866, script and docs only, not installed (the app is unaffected).
+
+### Cycle 1 scored (label `cycle1` at 1914d4e2 against `base`, set 1, 2026-11-13)
+Rated runs 87 (base 78); runs with a stock view 78 (base 72). 63 sessions: Attractive +3.9 (14 views), Fair +0.6 (7), Unattractive -3.1 (57); direction right 49 of 74 (base 45 of 68, both 66%); valuation rank 0.16 (base 0.31).
+View by view: 5 views changed among runs rated both times (PEP 3, VZ 2): 3 toward what happened, 2 away. Fewer than 8, so NEUTRAL on the pass rule, and about what identical re-runs produce. Rated views did not fall.
+New views 9: ADBE 2 (Attractive; 1 right, 1 wrong), BA 1 (right), NKE 2 (right), CVX 4 (Unattractive; 1 right, 3 wrong: Chevron beat the market by 10 to 23 points). 5 right of 9.
+Lost views 3: CRM 06-01 (run exited 1; re-run started), HON 08-03 and MCD 05-01 (rated Underweight/Unattractive in base, Hold with no view now).
+Reading: cycle 1 did what it set out to (coverage up, nothing made worse) and did not make views more accurate. It was never going to: none of its changes touch how a view is formed.
