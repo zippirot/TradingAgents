@@ -711,3 +711,12 @@ The change moves first-list views no more than repeating the same code does (3 a
 
 ### Installed 42ba23ce: second-list coverage build (user: "Approve those", 2026-11-14)
 Staging fast-forwarded 1914d4e2 -> 42ba23ce, CI green first run (43654281879). Launcher on `claude/installed-42ba23ce`; 38 focused tests pass there; CLI starts. Production stays 268ffcf3. Also approved: short plans for the Exxon registrant link and the Booking split restatement (plans first, not built), and block 2 of the loop on view stability, starting with a free read of why Eli Lilly, Oracle and Lockheed Martin flip.
+
+### Block 2, view stability: free read of identical runs (`s2end` against `s2rep`, 65 pairs, 2026-11-14; no runs, no code)
+- The return gap itself moves: median 3.1 points between identical runs; more than 5 points in 21 of 65; more than 10 in 9. The test portfolio's Fair band is 5 points and 35 of 65 gaps sit within 10 points of zero, so many runs sit beside a line. Code's own reading flips in 11 of 65.
+- Number of cases: when one run prices three cases and the other two (7 pairs; the upside case dropped), the gap moves a median 13.5 points, against 2.7 when the count is the same (58 pairs). Two-case runs are 10 of 156.
+- The manager's view against code's reading: differs in 14 of 152 runs, always more negative than the arithmetic (Attractive read as Fair 6, as Unattractive 3; Fair read as Unattractive 5).
+- Of the 10 view flips: 4 code's reading changed, 4 the manager's view changed with the same code reading, 2 the case count changed.
+- Eli Lilly, Oracle, Lockheed Martin: all three effects. Lilly's base multiple ranges 32 to 40 and its upside earnings 36 to 55 across runs of the same date.
+Noted, not checked: Oracle's closes read 172 (05-01), 248 (06-01), 142 (07-01).
+Plans written for the user, unapproved: `~/Claude/2026-11-14-tradingagents-exxon-booking-plans.md`.
