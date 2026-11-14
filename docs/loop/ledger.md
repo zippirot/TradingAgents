@@ -680,3 +680,13 @@ Found in these runs and fixed (test first, `tests/test_price_anchor_without_cash
 
 ### Closing proof, first list, one date (label `s1end`, 2026-06-01, 25 runs at 700c63d4, against `cycle1`)
 All 25 exited cleanly. Rated 23 (cycle1 22): Pfizer now rated under the group 3 rule. With a view 21 (20). Still stopped: DOCN and McDonald's. Of the 20 companies with a view both times, 3 views moved (Netflix Attractive to Fair, PepsiCo Unattractive to Fair, Verizon Unattractive to Fair); PepsiCo and Verizon also moved between the baseline and cycle 1 with no code change near them. JPMorgan, whose revenue label order changed, is unchanged (Underweight, Unattractive). No rating was lost.
+
+### Closing proof, second list (label `s2end` at 700c63d4 against `s2base`; 100 runs, all exited cleanly)
+Rated 95 of 100 (baseline 65). With a view 91 (65). No rating and no view lost.
+- Now rated: TJX 4, Bank of America 4, American Express 4, Procter & Gamble 4, Thermo Fisher 4, T-Mobile 4, NextEra 3; Booking 4 as Hold with no view.
+- Under the group 3 rule (evidence note printed, every priced case an earnings case): NextEra 05-01, 06-01, 07-01; Procter & Gamble all four; Thermo Fisher 05-01, 06-01, 07-01; T-Mobile all four. 14 runs.
+- Still stopped, 5: Exxon all four (registrant succession, not fixed, user's decision); NextEra 08-03 ("Primary filing at latest statement date unavailable", a second required check).
+- Already-rated views: 11 of 65 moved (17%). Checked run by run: for all 65 the filed facts, the required-check results and the price record are identical in `s2base` and `s2end`, so no code change reached them; the movement is run-to-run variance. This is the first measure of that variance on the second list (first list: about one in ten).
+- Outcomes at 63 sessions: direction right 40 of 83 (48%; baseline 26 of 63, 41%); valuation rank 0.15 (0.16). Coverage work does not make views right, as the plan said.
+Final state of the goal. Second list: 35 stopped runs, 30 now rated, 5 stop with recorded reasons. First list backlog (12 runs: the plan's 11 plus McDonald's 08-03): 7 rated (Pfizer 4, Caterpillar 1, McDonald's 08-03, DOCN 05-01), 5 stop (DOCN 3 on a revenue case; McDonald's 2 with no case priced). The first-list backlog was confirmed at d3702bbe; only its 06-01 date was re-run at the final commit.
+Deferred, not built: Exxon predecessor link; Booking split adjustment of filed per-share figures; NextEra 08-03 filing lookup; the screen command still reports a stop for companies a full run now rates; the "no figure uses it" note is in the Evidence section, not beside the rating.
