@@ -640,3 +640,6 @@ Required checks that stopped each company (every date unless noted), from the sa
 - TMO (3): lease/equipment principal payments not established (the McDonald's case).
 - TMUS (4): borrowings and equipment not established; filed liabilities sum not readable.
 Grouping, by my reading and NOT yet reproduced: (1) a line the company files that the app does not read: BKNG, NEE, TJX, XOM, 16 runs; (2) cash for a lender or card company: AXP, BAC, 8 runs, same family as the JPM work; (3) a required category the filing does not state on its own: PG, TMO, TMUS, 11 runs, same family as the set 1 backlog and needing a loosened check.
+
+### Plan for set 2 coverage written (2026-11-14, unapproved)
+`~/Claude/2026-11-14-tradingagents-coverage-second-list-plan.md`: groups 1 to 3, decisions C1 to C4. Nothing built.
