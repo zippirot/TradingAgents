@@ -646,3 +646,10 @@ Grouping, by my reading and NOT yet reproduced: (1) a line the company files tha
 
 ### Set 2 coverage plan approved (user, 2026-11-14: "use your recomendations for decisions")
 C1 yes, C2 yes with its boundary, C3 yes, C4 install once at the end (asked for then). Plan copied to `docs/loop/2026-11-14-coverage-second-list-plan.md`. A goal to run it was written for the user to paste; the build has not started.
+
+## Goal: set 2 coverage plan (started 2026-11-14, predecessor b30a95e4)
+
+### Group 1, Exxon: cause found, NOT fixed, outside the plan (decision for the user)
+Reproduced live: `get_financial_evidence("XOM", "2026-06-01")` raises "no statement evidence filed by 2026-06-01". Cause is not a lookup fault. On 2026-07-01 Exxon became a holding company: the ticker XOM now belongs to a new registrant, ExxonMobil Holdings Corp (CIK 0002115436, form 8-K12B filed 2026-07-01), whose first statements were filed 2026-08-03. Everything before that is filed under the old registrant, Exxon Mobil Corp (CIK 0000034088), which no longer carries a ticker. The SEC ticker table, the new registrant's filing index and the 8-K12B header carry no machine-readable link to the old registrant; the link exists only in the prose of the 8-K12B.
+Effect: every past-date run stops (4 of 4), and a run today would also stop until the new registrant files its first 10-K (about February 2027), because no annual report exists under the new registrant.
+Why not fixed here: reading the old registrant's filings as the same company needs a stated link between two registrants: either a small hand-kept table (successor CIK, predecessor CIK, date) or reading the link out of prose. That is a new commitment about which filings count as a company's own, not "read the line the company files". Recorded for the user's decision; recommendation: a hand-kept table with the 8-K12B accession as its source, one row, checked by test.
