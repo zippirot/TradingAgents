@@ -690,3 +690,11 @@ Rated 95 of 100 (baseline 65). With a view 91 (65). No rating and no view lost.
 - Outcomes at 63 sessions: direction right 40 of 83 (48%; baseline 26 of 63, 41%); valuation rank 0.15 (0.16). Coverage work does not make views right, as the plan said.
 Final state of the goal. Second list: 35 stopped runs, 30 now rated, 5 stop with recorded reasons. First list backlog (12 runs: the plan's 11 plus McDonald's 08-03): 7 rated (Pfizer 4, Caterpillar 1, McDonald's 08-03, DOCN 05-01), 5 stop (DOCN 3 on a revenue case; McDonald's 2 with no case priced). The first-list backlog was confirmed at d3702bbe; only its 06-01 date was re-run at the final commit.
 Deferred, not built: Exxon predecessor link; Booking split adjustment of filed per-share figures; NextEra 08-03 filing lookup; the screen command still reports a stop for companies a full run now rates; the "no figure uses it" note is in the Evidence section, not beside the rating.
+
+### Identical re-run on the second list (label `s2rep` at 700c63d4, the 65 already-rated runs; all exited cleanly)
+Run to measure the closing bar "already-rated views must not move more than identical re-runs do", which the closing proof above had asserted without a same-code measure.
+- Identical code, `s2end` against `s2rep`: 10 of 65 views moved (15%); 4 ratings moved. Filed facts identical in all 65.
+- Code changed, `s2base` against `s2end`: 11 of 65 views moved (17%); 5 ratings moved.
+- `s2base` against `s2rep`: 5 of 65 (8%).
+The change moves views no more than repeating the same code does (11 against 10), and six of the eleven that moved between baseline and closing moved back on the repeat (Oracle 05-01, Intuit 06-01, Travelers 06-01, Apple 07-01, Costco 08-03, Sherwin-Williams 08-03). The bar is met. No rating or view was lost in the repeat.
+Finding for the loop: on this list about one view in seven changes between identical runs, concentrated in a few companies (Eli Lilly on all four dates, Oracle, Lockheed Martin). A single run of those companies is not a stable view.
