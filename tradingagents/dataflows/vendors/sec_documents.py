@@ -844,12 +844,19 @@ def unselected_for(cik: str, as_of_date: str) -> tuple[str, ...]:
 _EXHIBITS_PER_8K = 4
 
 
+# Requests and seconds for one filing package on a cold cache: metadata, two statements, and for each of three
+# results reports its cover, its index and its exhibit is twelve (Target); sixteen leaves room for a fourth exhibit.
+_FILING_REQUEST_BUDGET = 16
+_FILING_SECONDS_BUDGET = 150
+
+
 def get_filing_evidence(ticker: str, as_of_date: str) -> DisclosurePackage:
     cutoff = date.fromisoformat(as_of_date)
     cik = as_registered(cik_for(ticker), as_of_date)
     if cik is None:
         raise NoMarketDataError(ticker, ticker, "not a US SEC filer")
-    client = DocumentClient(max_bytes=_DOCUMENT_TRANSPORT_MAX_BYTES)
+    client = DocumentClient(max_bytes=_DOCUMENT_TRANSPORT_MAX_BYTES, max_requests=_FILING_REQUEST_BUDGET,
+                            max_seconds=_FILING_SECONDS_BUDGET)
     metadata = client.fetch(f"https://data.sec.gov/submissions/CIK{cik}.json")
     try:
         submissions = with_older_annual(client, json.loads(metadata["text"]), as_of_date)
