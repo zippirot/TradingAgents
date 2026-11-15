@@ -736,3 +736,10 @@ Runs (label `bkng1`, before the comparison fix): 4 of 4 priced cases and reached
 ### Block 2, change 1: the upside case (commit 9506fdc4; test `tests/test_upside_case_asked_for.py`)
 Cause read from 221 priced runs: 10 priced two cases; in 9 the analyst submitted a base and a downside and no upside, as its instruction allowed ("an upside case when one is supportable"). Wording changed to ask for all three together, leaving the upside out only when none can be stated, with the reason. One pinned-wording test updated. Suite 4,923; ruff clean.
 Measurement started at 2c3b37b5: labels `up1` and `up2`, the 65 rated company-dates of the second list twice on the same code (plus Booking's four in `up1`). To read: two-case runs (10 of 130 before), view flips between the two passes (10 of 65 before), and that no rating or view is lost.
+
+### Measurement of the upside change: cut short by the ChatGPT plan's usage limit (2026-11-14)
+`up1` and `up2` at 2c3b37b5. 45 of 134 runs completed; the other 89 exited with "The ChatGPT user has reached their Subscription Sharing usage limit". No run was sent to OpenRouter. The day's use to that point: about 560 runs on the plan.
+Completed in both passes: 20 of the 65 pairs, plus Booking's four.
+- Booking (`up1`, final code): 4 of 4 with three cases, a view and a value against the price: Underweight/Unattractive (gaps -5.0, -7.9, -10.6) and Hold/Fair (-1.1). Was Hold with no view on all four.
+- The 20 pairs, same pairs before and after: two-case runs 2 of 40 before, 0 of 40 after. View flips between identical passes 3 of 20 before, 3 of 20 after. Gap movement between identical passes: median 3.3 points before, 1.6 after; over 5 points 7 before, 3 after. Rated and with a view 20 of 20 in every pass. Views after: 24 Unattractive, 11 Fair, 5 Attractive (before: 31, 4, 5).
+Not a verdict: 20 pairs is too few, and the companies that dropped the upside before (Oracle 06-01, Intuit, Johnson & Johnson, Abbott, Texas Instruments, Lockheed 08-03) are mostly among the runs that did not complete. To finish: re-run the 45 missing pairs in each pass once the limit resets (same labels; only the missing ones).
