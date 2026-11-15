@@ -72,3 +72,27 @@ def test_a_debt_tag_stated_in_several_currencies_gives_nothing_and_no_longer_sto
     data["facts"]["us-gaap"]["ProfitLoss"]["units"]["EUR"] = data["facts"]["us-gaap"]["ProfitLoss"]["units"]["USD"]
     with pytest.raises(VendorUnavailableError, match="ambiguous"):
         _package(monkeypatch, tmp_path, data)
+
+
+def test_a_missing_quarterly_report_is_looked_for_in_the_older_files_too():
+    """Morgan Stanley, 2026-11-15: it files hundreds of prospectus supplements a month, so on 2026-05-01 its recent
+    list held the 10-K and no 10-Q, and the run stopped: "No eligible 10-Q primary filing in recent metadata"."""
+    client = _Client({"a-001.json": _columns([OLD]), "a-002.json": _columns([("10-Q", "2025-11-03", "2025-09-30", "q", "q.htm", "")])})
+    merged = with_older_annual(client, _submissions([K], ("a-001.json", "a-002.json", "a-003.json")), "2026-05-01")
+    assert merged["filings"]["recent"]["form"] == ["10-K", "8-K", "10-Q"]
+    assert [url.rsplit("/", 1)[-1] for url in client.asked] == ["a-001.json", "a-002.json"]
+    # Still at most three older files, and none when both reports are already listed.
+    none = _Client({name: _columns([OLD]) for name in ("a-001.json", "a-002.json", "a-003.json", "a-004.json")})
+    with_older_annual(none, _submissions([K], ("a-001.json", "a-002.json", "a-003.json", "a-004.json")), "2026-05-01")
+    assert len(none.asked) == 3
+
+
+def test_an_earnings_case_is_dated_on_its_earnings_year_when_the_cash_balance_is_older():
+    """Chubb, 2026-11-15: its last tagged cash balance is 2022; the case took that as its share-basis date and the
+    comparison with the price failed ("Insufficient split coverage"). Same cause as American Express, in the case."""
+    from datetime import date
+
+    from tradingagents.agents.valuation_cases import case_basis_date
+    assert case_basis_date([date(2022, 12, 31), date(2023, 6, 30)], date(2025, 12, 31)) == date(2025, 12, 31)
+    assert case_basis_date([date(2025, 12, 31), date(2026, 3, 31)], date(2025, 12, 31)) == date(2026, 3, 31)
+    assert case_basis_date([], date(2025, 12, 31)) == date(2025, 12, 31)

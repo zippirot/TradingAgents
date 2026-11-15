@@ -116,11 +116,14 @@ def with_older_annual(client, data: dict, as_of: str) -> dict:
     try:
         recent, files = data["filings"]["recent"], data["filings"].get("files") or ()
 
-        def has_annual(columns):
-            return any(form == "10-K" and str(filed) <= as_of
+        def has(columns, wanted):
+            return any(form == wanted and str(filed) <= as_of
                        for form, filed in zip(columns["form"], columns["filingDate"], strict=True))
 
-        if not files or has_annual(recent):
+        # A filer of hundreds of prospectus supplements a month (Morgan Stanley) can have its 10-Q in an older
+        # file as well as its 10-K.
+        missing = {form for form in ("10-K", "10-Q") if not has(recent, form)}
+        if not files or not missing:
             return data
         merged = {name: list(values) for name, values in recent.items() if isinstance(values, (list, tuple))}
         for entry in list(files)[:_OLDER_ARCHIVE_LIMIT]:
@@ -132,7 +135,8 @@ def with_older_annual(client, data: dict, as_of: str) -> dict:
                 break
             for column in merged:
                 merged[column].extend(older[column])
-            if has_annual(older):
+            missing -= {form for form in missing if has(older, form)}
+            if not missing:
                 break
         return {**data, "filings": {**data["filings"], "recent": merged}}
     except (KeyError, TypeError, ValueError):

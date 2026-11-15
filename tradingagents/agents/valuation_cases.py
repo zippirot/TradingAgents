@@ -162,6 +162,13 @@ class EarningsCase(_Record):
 BUILD_TOLERANCE = Decimal("0.03")
 
 
+def case_basis_date(balances, earnings_year_end):
+    """The date an earnings case's share basis is stated on: the latest cash balance, unless the filer stopped
+    tagging one before the earnings year ended (Chubb, American Express); then the earnings year end."""
+    latest = max(balances, default=None)
+    return latest if latest is not None and latest >= earnings_year_end else earnings_year_end
+
+
 def earnings_build_parts(request: EarningsCase, package) -> dict | None:
     """What the build gives a share and how each input moves it from the filed year; None without a build.
 
@@ -284,7 +291,7 @@ def price_earnings_case(request: EarningsCase, package, outlooks):
     )
     result = TargetResult(
         status="supported", method="earnings_case", target=target, unit=filed.unit, input_fact_ids=(filed.fact_id,),
-        capital_snapshot_date=max(balances, default=filed.period_end),
+        capital_snapshot_date=case_basis_date(balances, filed.period_end),
         multiple=request.multiple, earnings_value=expected, eps_basis="diluted",
         multiple_assumption_date=request.multiple_assumption_date,
         valuation_period_start=request.forecast.period_start, valuation_period_end=request.forecast.period_end,
