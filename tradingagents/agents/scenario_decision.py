@@ -243,6 +243,19 @@ def hold_band(state) -> tuple[Decimal, str]:
     return DEFAULT_HOLD_BAND, "app setting"
 
 
+def _not_established(state) -> list[str]:
+    """The evidence notes that a required figure is not established and is left out of the valuation."""
+    from tradingagents.agents.evidence_validation import (
+        ADVISORY_FOR_FINANCIAL,
+        ADVISORY_WHEN_NOT_USED,
+    )
+
+    heads = (*ADVISORY_WHEN_NOT_USED.values(), *ADVISORY_FOR_FINANCIAL.values())
+    warnings = (state.get("evidence_quality") or {}).get("warnings") or []
+    return list(dict.fromkeys(head for warning in warnings if isinstance(warning, str)
+                              for head in heads if warning.startswith(head)))
+
+
 def summarize(state, replayed) -> dict:
     """Recalculate the scenario basis of a decision from replayed cases and the manager's retained answer."""
     cases = with_value_today(priced_cases(replayed), state)
@@ -299,7 +312,8 @@ def summarize(state, replayed) -> dict:
                "weights_unequal": False, "hold_band": None, "conditional_hold": False,
                "stock_view": structured.get("stock_view") if structured.get("stock_view") in _VIEW_SIDE else None,
                "stock_view_reason": _text(structured.get("stock_view_reason"), 1200) or None,
-               "valuation_reading": None, "view_check": None, "position_action": state.get("final_rating")}
+               "valuation_reading": None, "view_check": None, "position_action": state.get("final_rating"),
+               "not_established": _not_established(state)}
     if not accepted:
         return summary
     # More than ten points between the largest and smallest accepted weight is a departure from equal weights.
@@ -582,6 +596,9 @@ def render(summary) -> list[str]:
                  + ("" if summary.get("direction_basis") == "value_today" else
                     f" Direction: {summary['direction']} the close, using a 10 percent threshold."))
     lines.extend(render_today_basis(summary))
+    if summary.get("not_established"):
+        lines.append("Left out of this valuation: " + "; ".join(summary["not_established"])
+                     + ". The filing's own gap is in the Evidence section.")
     if summary.get("stock_view"):
         reading = summary.get("valuation_reading")
         lines.append(
