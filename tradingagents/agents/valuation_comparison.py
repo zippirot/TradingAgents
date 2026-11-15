@@ -44,9 +44,30 @@ def comparable_quote(state, package, unit, anchor):
     # Today's observed split may already adjust yesterday's completed close,
     # even while today's session remains incomplete. Check through the cutoff.
     if any(anchor < date.fromisoformat(s['session_date']) <= package.as_of and Decimal(s['ratio']) != 1
-           for s in quote['splits']):
+           for s in quote['splits']) and not split_basis_restated(package, quote['splits'], anchor):
         raise ValueError('Observed split after original capital/share-basis date; comparison unavailable without a validated restated share basis')
     return quote
+
+
+def split_basis_restated(package, splits, anchor) -> bool:
+    """Whether the splits observed after the share-basis date are the one the evidence is already restated for.
+
+    True only when the package carries a filed split ratio, the observed splits after ``anchor`` multiply to
+    exactly that ratio, and each happened before the filing that first carried the new share count, so every
+    figure in the package is on the share count the price is quoted on.
+    """
+    ratio = next((f for f in package.facts if f.metric == "Share Split Ratio"
+                  and f.formula_id == "refiled_share_count_ratio_v1" and f.value), None)
+    if ratio is None:
+        return False
+    filed = [source.filed_date for source in package.sources if source.source_id in ratio.source_ids]
+    after = [s for s in splits if anchor < date.fromisoformat(s['session_date']) <= package.as_of and Decimal(s['ratio']) != 1]
+    if not filed or not after:
+        return False
+    product = Decimal(1)
+    for item in after:
+        product *= Decimal(item['ratio'])
+    return product == ratio.value and all(date.fromisoformat(item['session_date']) <= max(filed) for item in after)
 
 
 def compare_valuation(state: dict, result: TargetResult, request) -> dict:

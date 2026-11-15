@@ -100,3 +100,20 @@ def test_an_earnings_case_may_rest_on_a_restated_annual_figure(monkeypatch, tmp_
     assert usable_annual_eps(_one(package, "Diluted EPS", "2026-03-31"))                     # a filed figure, as before
     other = _one(package, "Diluted EPS", "2025-12-31", "2025-01-01").model_copy(update={"formula_id": "something_else"})
     assert not usable_annual_eps(other) and SPLIT_RESTATED_FORMULA == "restated_for_filed_split_v1"
+
+
+def test_the_price_comparison_accepts_a_split_the_restatement_covers(monkeypatch, tmp_path):
+    """Booking's balance date (2026-03-31) is before its split (2026-04-06), so every case was refused a comparison
+    with the price ("Observed split after original capital/share-basis date"). The figures filed on 2026-04-28 are
+    on the new share count and the earlier ones are restated to it."""
+    from datetime import date
+
+    from tradingagents.agents.valuation_comparison import split_basis_restated
+    package, _ = _evidence(monkeypatch, tmp_path, _gaap())
+    split = [{"session_date": "2026-04-06", "ratio": "25"}]
+    assert split_basis_restated(package, split, date(2026, 3, 31))
+    assert not split_basis_restated(package, [{"session_date": "2026-04-06", "ratio": "20"}], date(2026, 3, 31))      # another ratio
+    assert not split_basis_restated(package, [{"session_date": "2026-05-06", "ratio": "25"}], date(2026, 3, 31))      # after the refiling
+    assert not split_basis_restated(package, [*split, {"session_date": "2026-04-20", "ratio": "2"}], date(2026, 3, 31))
+    plain, _ = _evidence(monkeypatch, tmp_path, _gaap(), None)
+    assert not split_basis_restated(plain, split, date(2026, 3, 31))                                                   # nothing restated
