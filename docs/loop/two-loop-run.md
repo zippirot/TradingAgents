@@ -56,3 +56,4 @@ Ranked from `start3`: stopped runs first by cause, then no-view Holds, then what
 - A3 `0057d5fc`: the screen command judges a company as a run does (`tests/test_screen.py`).
 - A4: the decision card names a figure left out of the valuation (`tests/test_missing_figure_beside_the_rating.py`).
 - A5: to be chosen from `start2` at band 15 (the manager's view against code's reading, or fast-growing companies).
+- A2 confirmed (runs `a2` at 0057d5fc): McDonald's 05-01, 06-01, 07-01 all price three cases and reach a view (Fair). The two that stopped before are rated.
