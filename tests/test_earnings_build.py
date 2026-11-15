@@ -82,3 +82,22 @@ def test_net_income_derived_from_the_filing_counts_as_the_filed_year():
             fact.update(origin="derived", formula_id="profit_less_noncontrolling_v1", input_fact_ids=["eps"])
     package = EvidencePackage.model_validate(record)
     assert earnings_build_parts(_request(build=BUILD), package)["status"] == "checked"
+
+
+def test_filed_figures_that_do_not_tie_to_the_filed_eps_are_not_used_to_check_the_build():
+    """McDonald's, 2026-11-15: it tags its diluted share count as 716.4 (millions, unscaled). Filed net income over
+    that count is millions of times its filed EPS, the build was scaled by it to 0.00 a share, and every case was
+    refused. The analyst's build (28.2bn x 32% / 711m = 12.69) was right. Where filed net income per diluted share
+    is not within half to double the filed EPS, the filed parts are not set beside the build; the build is still
+    checked against its own stated forecast, and no filed figure is altered."""
+    request = _request(build=BUILD)                                  # 1100 x 0.27 / 99 = 3.00, the stated forecast
+    package = _package(shares="0.0001")                              # filed in millions: 250 / 0.0001 is not 2.50
+    parts = earnings_build_parts(request, package)
+    assert parts["status"] == "untied" and Decimal(parts["built_eps"]) == Decimal("3")
+    result, _ = price_earnings_case(request, package, ())
+    assert result.target == Decimal("60.00")
+    text = " ".join(result.assumptions)
+    assert "give 3.00 a share" in text and "do not tie to the filed earnings per share" in text
+    wrong = _request(build={**BUILD, "revenue": "900"})              # the build must still reproduce the forecast
+    with pytest.raises(ValueError, match="not the stated forecast 3.00"):
+        price_earnings_case(wrong, package, ())

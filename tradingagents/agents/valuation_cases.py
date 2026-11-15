@@ -187,6 +187,10 @@ def earnings_build_parts(request: EarningsCase, package) -> dict | None:
         if None in (revenue, income, shares) or min(revenue, income, shares) <= 0 or filed.value <= 0:
             return {"status": "unchecked", "built_eps": str(raw), "ratio": "1"}
         ratio = filed.value / (income / shares)
+        if not Decimal("0.5") <= ratio <= Decimal(2):
+            # The filed parts are on another scale than the filed EPS (a share count tagged in millions): they
+            # cannot be set beside the build. Nothing is rescaled; the build stands on its own arithmetic.
+            return {"status": "untied", "built_eps": str(raw), "ratio": "1"}
         margin = income / revenue
         after_revenue = filed.value * build.revenue / revenue
         after_margin = after_revenue * build.net_margin / margin
@@ -212,6 +216,11 @@ def _build_lines(request: EarningsCase, package) -> tuple[str, ...]:
         return (f"build: revenue {build.revenue}, net margin {build.net_margin * 100:.1f}%, diluted shares "
                 f"{build.diluted_shares} give {built:.2f} a share. Not set beside the filings: filed net income or "
                 "diluted shares for the earnings year are unavailable.",)
+    if parts["status"] == "untied":
+        return (f"build: revenue {build.revenue}, net margin {build.net_margin * 100:.1f}%, diluted shares "
+                f"{build.diluted_shares} give {built:.2f} a share. Not set beside the filings: filed net income and "
+                "diluted shares for the earnings year do not tie to the filed earnings per share (the share count "
+                "is tagged on another scale).",)
     ratio = Decimal(parts["ratio"])
     carried = ("" if abs(ratio - 1) < Decimal("0.005") else
                f" Filed earnings per share were {ratio:.2f} of filed net income per diluted share, and that ratio is kept.")
