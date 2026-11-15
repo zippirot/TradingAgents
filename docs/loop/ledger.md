@@ -749,3 +749,12 @@ Not a verdict: 20 pairs is too few, and the companies that dropped the upside be
 2. Run volume: the user set no figure. Working ceiling adopted by me until they say otherwise: about 250 runs a day on their plan, so their own use is not crowded out. A full 100-run pass plus targeted runs fits; two full passes in a day does not.
 3. Exxon dates from 2026-07-01 on: left until its first annual report under the new registrant (about February 2027).
 4. Install waits for the finished measurement, so Booking, Exxon and the upside change go in on one verified commit.
+
+### Upside change measured (labels `up1`, `up2` at 2c3b37b5, 65 pairs twice; finished 2026-11-15 after the plan's limit reset; all 130 runs saved)
+Against the same 65 pairs before (`s2end`, `s2rep`). Filed facts identical before and after in all 65.
+- Two-case runs: 9 of 130 before, 0 of 130 after. No run without a priced case. No rating or view lost (65 rated, 65 with a view in each pass).
+- Movement of the return gap between identical passes: median 3.1 points before, 2.0 after; over 5 points 21 before, 14 after; over 10 points 9 before, 8 after.
+- View flips between identical passes: 10 of 65 before, 14 of 65 after. Rating flips 4 before, 7 after. Code's own reading flips 11 before, 10 after.
+- Views: Unattractive 105 to 95, Fair 16 to 21, Attractive 9 to 14 (of 130). The manager's view differs from code's reading 14 before, 9 after.
+- Direction right at 63 sessions: 24 of 58 and 22 of 56 before; 26 of 55 and 23 of 54 after.
+Verdict: the change did what it was aimed at (no lopsided two-case valuation, a steadier gap, a smaller lean to Unattractive) and did NOT make views steadier; flips are no lower, and the difference (10 against 14) is inside what 65 pairs can show. Eleven of the fourteen flips are four companies: Eli Lilly 3, Lockheed Martin 3, Oracle 3, Apple 2. Dropped cases were not the main cause of flips; nearness to the band lines and the spread of the analyst's assumptions for those companies are.
