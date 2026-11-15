@@ -758,3 +758,14 @@ Against the same 65 pairs before (`s2end`, `s2rep`). Filed facts identical befor
 - Views: Unattractive 105 to 95, Fair 16 to 21, Attractive 9 to 14 (of 130). The manager's view differs from code's reading 14 before, 9 after.
 - Direction right at 63 sessions: 24 of 58 and 22 of 56 before; 26 of 55 and 23 of 54 after.
 Verdict: the change did what it was aimed at (no lopsided two-case valuation, a steadier gap, a smaller lean to Unattractive) and did NOT make views steadier; flips are no lower, and the difference (10 against 14) is inside what 65 pairs can show. Eleven of the fourteen flips are four companies: Eli Lilly 3, Lockheed Martin 3, Oracle 3, Apple 2. Dropped cases were not the main cause of flips; nearness to the band lines and the spread of the analyst's assumptions for those companies are.
+
+### Installed d0769ae5 (user: "Yea to both", 2026-11-15)
+Staging fast-forwarded 42ba23ce -> d0769ae5, CI green first run (43678654435). Launcher on `claude/installed-d0769ae5`; 38 focused tests pass there; CLI starts. Production stays 268ffcf3. In: Booking split restatement, Exxon registrant link (dates before 2026-07-01), the upside-case wording.
+
+### Block 2: free read of the companies that flip (four runs of each of 65 company-dates: `s2end`, `s2rep`, `up1`, `up2`; no new runs)
+Flippers (three or more extra views across the four runs): Eli Lilly, Lockheed Martin, Oracle, Apple. Steady (none or one): ten companies.
+- Distance of the return gap from the nearest view line: flippers 3.3 points on average, steady 13.7. This is the main difference.
+- Spread of the gap across the four runs: flippers 14.1 points, steady 7.1. Base EPS spread 5.3% against 3.4%; base multiple spread 5.6% against 3.1%.
+- Assumed EPS growth over the last filed year: flippers +40%, steady +16%. Lilly's filed EPS is 22.95 and its base forecasts run 32 to 43; Lockheed's filed 21.49 is a depressed year and forecasts run 28 to 31. Where the last filed year is a poor guide the forecast is a wide judgement.
+- No outside estimates reach the analyst on past dates ("Historical Yahoo expectations unavailable").
+Finding about the loop's own set-up: the made-up test portfolio runs with a Fair band of 3 points (the app default), and the user's own file is set to 15. Re-reading the same saved gaps with other bands, code-reading flips between identical runs: band 3, 10 to 11 of 65; band 5, 17 to 19; band 10, 5 to 13; band 15, 5 to 7; band 20, 2. At 15 points about three readings in four are Fair. So the loop has been measuring stability and the lean on a band five times tighter than the one the user decides with.
