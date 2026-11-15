@@ -57,3 +57,17 @@ Ranked from `start3`: stopped runs first by cause, then no-view Holds, then what
 - A4: the decision card names a figure left out of the valuation (`tests/test_missing_figure_beside_the_rating.py`).
 - A5: to be chosen from `start2` at band 15 (the manager's view against code's reading, or fast-growing companies).
 - A2 confirmed (runs `a2` at 0057d5fc): McDonald's 05-01, 06-01, 07-01 all price three cases and reach a view (Fair). The two that stopped before are rated.
+- A5 `61c56c8e`: the Portfolio Manager is told how wide Fair is before it gives its view (it never was; `tests/test_manager_told_the_fair_band.py`). Loop A is complete: A1 to A5.
+- Start numbers (band 15), from `scripts/outcome_delta.py`:
+  - `start2`: 100 saved, 97 rated, 97 with a view; views A/F/U 6/55/36; code reading 5/72/16; view differs from reading 21 of 93; Underweight or Sell 72; direction right 24 of 42 by view, 13 of 21 by code reading.
+  - `start3`: 100 saved, 83 rated, 82 with a view; views 5/33/44; code reading 3/49/27; view differs 18 of 79; Underweight or Sell 65; direction right 19 of 49 by view, 11 of 30 by reading.
+- `mid3` (loop A's code, 61c56c8e, on set 3) running: loop A's effect on a list it never saw, and loop B's baseline.
+
+## Loop B (set 3), ranked from `start3`
+
+Stopped: Chubb 4, Duke 4, Morgan Stanley 4, IBM 3, Prologis 1, Target 1. Rated with no view: FedEx 1. And at band 15, 21 of 33 Fair stocks the portfolio does not hold are rated Underweight (32 of 51 on set 2).
+
+- B1 `992973f0` Chubb: a dividend tagged in two currencies stopped the whole company (a regression from the dividend added on 2026-11-13). It is left out and said (`tests/test_ambiguous_dividend_tag.py`).
+- B2 `f3ec3873` Morgan Stanley: outside owners shown only in the total-equity line now enter the balance check; liabilities plus total equity equals assets exactly (`tests/test_total_equity_without_a_minority_line.py`).
+- B3: a Fair stock that is not held is a Hold unless a portfolio reason is named; the manager is told and asked once; code never changes the rating (`tests/test_fair_not_held_is_hold.py`).
+- B4, B5: from IBM (a 1m balance residual with no stated rounding), Duke (document byte limit; liabilities sum), and the single stops (Prologis, Target, FedEx) once `mid3` shows what loop A already cleared.
