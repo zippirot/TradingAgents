@@ -720,3 +720,19 @@ Staging fast-forwarded 1914d4e2 -> 42ba23ce, CI green first run (43654281879). L
 - Eli Lilly, Oracle, Lockheed Martin: all three effects. Lilly's base multiple ranges 32 to 40 and its upside earnings 36 to 55 across runs of the same date.
 Noted, not checked: Oracle's closes read 172 (05-01), 248 (06-01), 142 (07-01).
 Plans written for the user, unapproved: `~/Claude/2026-11-14-tradingagents-exxon-booking-plans.md`.
+
+### Approved 2026-11-14 ("follow your recomendatiosn for 1-3"): Exxon link, Booking restatement, block 2 starts with the dropped upside case
+Plan copy: `docs/loop/2026-11-14-exxon-booking-plans.md`. Bench only; nothing installed.
+
+### Exxon registrant link (commit 247cf11e; tests `tests/test_registrant_link.py`)
+`tradingagents/dataflows/registrant_links.json`, one row (successor 0002115436, predecessor 0000034088, effective 2026-07-01, source the 8-K12B). `as_registered(cik, as_of)`: before the change date the company is read, whole, from the registrant it then was; used at every registrant lookup (figures, filings, issuer identity, peers). Proof required each time: both registrants file the same total assets and equity at the predecessor's latest year end (448,980m and 259,386m at 2025-12-31, read live). The evidence carries a line naming the predecessor and the source filing.
+Runs (label `xom1`): 05-01 and 06-01 now rated (Underweight, Unattractive, gaps -44.8 and -48.6). 07-01 and 08-03 still stop.
+NOT done, and larger than the plan's estimate: dates on or after the change, which includes a run today. They need figures and reports from both registrants in one evidence package, and the registrant is fixed into the identity and source checks in about eight places. Until that is built, or until the new registrant files its first annual report (about February 2027), Exxon stops on those dates. For the user's decision.
+
+### Booking split restatement (commits 89688fb4, 2c3b37b5; tests `tests/test_split_restatement.py`)
+Detection from the filings: one period's diluted shares filed on two share counts (Q1 2025: 33,093,000 filed 2025-04-29, 827,000,000 filed 2026-04-28). Confirmation: the price record's split between the last old-basis filing and the first new-basis one (25, on 2026-04-06), within half a percent of the filed ratio. Then per-share figures and share counts filed before the first new-basis filing are restated (FY2025 diluted EPS 165.57 to 6.6228; shares 32.639m to 815.975m); the filed figures stay as "(before split)"; net income and balances untouched; lineage replays. An earnings case may rest on a restated annual figure. The price comparison accepts a split after the balance date when it is exactly the one the evidence is restated for and happened before the refiling. Refused, with a note, when the price record does not confirm.
+Runs (label `bkng1`, before the comparison fix): 4 of 4 priced cases and reached a view (Underweight/Unattractive three times, Hold/Fair once); no value against the price until 2c3b37b5. Re-run in `up1`.
+
+### Block 2, change 1: the upside case (commit 9506fdc4; test `tests/test_upside_case_asked_for.py`)
+Cause read from 221 priced runs: 10 priced two cases; in 9 the analyst submitted a base and a downside and no upside, as its instruction allowed ("an upside case when one is supportable"). Wording changed to ask for all three together, leaving the upside out only when none can be stated, with the reason. One pinned-wording test updated. Suite 4,923; ruff clean.
+Measurement started at 2c3b37b5: labels `up1` and `up2`, the 65 rated company-dates of the second list twice on the same code (plus Booking's four in `up1`). To read: two-case runs (10 of 130 before), view flips between the two passes (10 of 65 before), and that no rating or view is lost.
