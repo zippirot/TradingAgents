@@ -71,3 +71,7 @@ Stopped: Chubb 4, Duke 4, Morgan Stanley 4, IBM 3, Prologis 1, Target 1. Rated w
 - B2 `f3ec3873` Morgan Stanley: outside owners shown only in the total-equity line now enter the balance check; liabilities plus total equity equals assets exactly (`tests/test_total_equity_without_a_minority_line.py`).
 - B3: a Fair stock that is not held is a Hold unless a portfolio reason is named; the manager is told and asked once; code never changes the rating (`tests/test_fair_not_held_is_hold.py`).
 - B4, B5: from IBM (a 1m balance residual with no stated rounding), Duke (document byte limit; liabilities sum), and the single stops (Prologis, Target, FedEx) once `mid3` shows what loop A already cleared.
+- B4 `446974ea` Duke: its combined 10-K is 16,080,280 bytes against a 16,000,000 ceiling; ceiling raised to 24 MB (`tests/test_large_annual_report.py`).
+- B5 Target: a cold first run needs twelve document requests against a budget of ten, so the last earnings exhibit was refused and the run stopped; budget 16 requests and 150 seconds (`tests/test_filing_request_budget.py`). Loop B is complete: B1 to B5.
+- Not built, for the user: IBM stops on a 1m balance residual (156,230m against 156,229m) whose rounding cannot be assessed; accepting it would loosen the balance-sheet check. FedEx 05-01 is a Hold with no view after its Freight separation: honest, left. Prologis 08-03 is expected to clear with A1; `mid3` will show.
+- Runs `b1` (Chubb, Morgan Stanley, Duke, 12 runs at 446974ea) in progress. Then the end measurement: `end2` and `end3` at the final commit.

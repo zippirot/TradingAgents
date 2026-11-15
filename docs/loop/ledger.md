@@ -779,3 +779,12 @@ Plan and rules: `docs/loop/two-loop-run.md`. Set-up before the start measurement
 - A3 `0057d5fc` screen command: it called a company "stops" on any non-pass check, although a run rates banks/insurers and companies stopped only by net debt or cash spending. It now uses the run's own rule: pass, "can be analysed on earnings cases only", or stops. One test's expectation changed to match.
 - A4 decision card: "Left out of this valuation: ..." printed beside the valuation when the evidence carries a not-established note; unchanged otherwise.
 - Oracle's closes (172, 248, 142) verified against the daily record: real. No change.
+
+### Two-loop run: A5 and loop B built (bench; suite 4,942, ruff clean)
+Start numbers and the full list are in `docs/loop/two-loop-run.md`. In short:
+- A5 `61c56c8e`: the manager was never told the width of the Fair band the caller sets. One sentence now states it and that a missing figure is not by itself evidence against the stock. Found at band 15: on set 3 the manager called 16 of 82 stocks Unattractive where its accepted cases read Fair, all rated Underweight; those then beat the market by 1.6 points on average.
+- B1 `992973f0` Chubb: the two-currency dividend tag raised "ambiguous" and no evidence was read (my regression from 2026-11-13). Left out and said.
+- B2 `f3ec3873` Morgan Stanley: total equity including outside owners (115,384m) is used when it differs from parent equity (114,286m); the balance closes exactly. Read live; JPM, GS, MSFT, RTX, WMT unchanged.
+- B3 (commit before 594ac53a): at band 15, 32 of 51 Fair stocks not held on set 2 and 21 of 33 on set 3 were rated Underweight, with reasons that restated the valuation. Rule added beside "Fair at standard weight is a Hold": a Fair stock that is not held is a Hold unless a portfolio reason is named; told before, asked once, code never changes the rating.
+- B4 `446974ea` Duke: document ceiling 16 MB to 24 MB. B5 Target: filing request budget 10 to 16, 90 to 150 seconds.
+- For the user, not built: IBM's 1m balance residual (loosens a required check).
