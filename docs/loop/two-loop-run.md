@@ -49,3 +49,10 @@ Ranked from `start3`: stopped runs first by cause, then no-view Holds, then what
 ## Progress
 
 (appended as changes land)
+- Start commit `97d252e8` (app code = installed d0769ae5; test band 15). Labels `start2`, `start3` running.
+- Candidate 7 (Oracle's closes): checked against the price record; the moves are real. Not a defect.
+- A1 `e548be1f`: a 10-Q or 10-K that SEC's structured-data file has not picked up is read from the filing itself (NextEra; `tests/test_unindexed_filing.py`). Runs `a1`: NEE 07-01, 08-03 and a current date (2026-11-13) all rated.
+- A2 `2c0c51b8`: earnings build no longer rescaled by filed parts that do not tie to the filed EPS (McDonald's tags shares as 716.4; `tests/test_earnings_build.py`). Runs `a2` started.
+- A3 `0057d5fc`: the screen command judges a company as a run does (`tests/test_screen.py`).
+- A4: the decision card names a figure left out of the valuation (`tests/test_missing_figure_beside_the_rating.py`).
+- A5: to be chosen from `start2` at band 15 (the manager's view against code's reading, or fast-growing companies).
