@@ -97,3 +97,15 @@ def test_a_filing_that_cannot_be_read_leaves_the_run_as_it_was(monkeypatch, tmp_
 def test_an_unreadable_filing_list_changes_nothing(monkeypatch, tmp_path):
     package, asked = _evidence(monkeypatch, tmp_path, {"cik": 753308}, lambda accession: JUNE)
     assert asked == [] and max(str(f.period_end) for f in package.facts if f.metric == "Total Assets" and f.value is not None) == "2026-03-31"
+
+
+def test_a_filing_that_states_one_figure_two_ways_is_not_read(monkeypatch, tmp_path):
+    """Prologis, 2026-11-15: its 10-Q covers two registrants (the company and its operating partnership), each
+    with its own undimensioned figures. Reading both made cash at one date two values and no evidence was read at
+    all. Such a filing adds nothing and is named; the run reads as it did before."""
+    two = _instance(("us-gaap:Assets", "210", "USD", None, date(2026, 6, 30), ()),
+                    ("us-gaap:CashAndCashEquivalentsAtCarryingValue", "11", "USD", None, date(2026, 6, 30), ()),
+                    ("us-gaap:CashAndCashEquivalentsAtCarryingValue", "12", "USD", None, date(2026, 6, 30), ()))
+    package, _ = _evidence(monkeypatch, tmp_path, _submissions(*FILINGS), lambda accession: two)
+    assert max(str(f.period_end) for f in package.facts if f.metric == "Total Assets" and f.value is not None) == "2026-03-31"
+    assert any("states the same figure more than one way" in warning for warning in package.warnings)

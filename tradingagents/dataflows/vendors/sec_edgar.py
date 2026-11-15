@@ -345,10 +345,20 @@ def _with_unindexed_filings(cik: str, facts: dict, cutoff: date) -> tuple[dict, 
             notes.append(f"The {form} for {report} (filed {filed}) is not in SEC's structured-data file and could not "
                          f"be read from the filing itself ({exc}); its figures are not in this evidence.")
             continue
+        usable = [fact for fact in read["facts"] if not fact.dimensions and fact.concept.startswith("us-gaap:")
+                  and fact.unit and fact.end <= cutoff]
+        stated: dict = {}
+        for fact in usable:
+            stated.setdefault((fact.name, fact.unit, fact.start, fact.end), set()).add(fact.value)
+        if any(len(values) > 1 for values in stated.values()):
+            # A filing for more than one registrant (Prologis and its operating partnership) carries each one's
+            # figures without a dimension. Which is this company's cannot be told here, so none is taken.
+            notes.append(f"The {form} for {report} (filed {filed}) is not in SEC's structured-data file and states "
+                         "the same figure more than one way (a filing for more than one registrant); its figures "
+                         "are not in this evidence.")
+            continue
         added = 0
-        for fact in read["facts"]:
-            if fact.dimensions or not fact.concept.startswith("us-gaap:") or not fact.unit or fact.end > cutoff:
-                continue
+        for fact in usable:
             value = int(fact.value) if fact.value == fact.value.to_integral_value() else float(fact.value)
             row = {"end": str(fact.end), "val": value, "filed": filed, "form": form, "accn": accession,
                    "instance_url": read["url"], "instance_hash": read["content_hash"]}
