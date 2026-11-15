@@ -301,6 +301,70 @@ def as_registered(cik: str | None, as_of_date: str) -> str | None:
     return link["predecessor"] if link else cik
 
 
+_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
+_UNINDEXED_LIMIT = 3
+
+
+def _filing_statement_data(cik: str, accession: str) -> dict:
+    from tradingagents.dataflows.vendors.sec_instance import filed_statement_data
+
+    return filed_statement_data(cik, accession)
+
+
+def _with_unindexed_filings(cik: str, facts: dict, cutoff: date) -> tuple[dict, tuple[str, ...]]:
+    """Companyfacts with the figures of any later 10-Q or 10-K it has not picked up, read from the filing itself.
+
+    SEC's structured-data file can lag a filing by months (NextEra's June and September 2026 10-Qs). A report in
+    the filer's submissions, filed by the cutoff, with a report date after the newest balance date in the file, has
+    its own undimensioned us-gaap figures added, each row carrying the filing as its source. At most three are
+    read, newest first. A filing that cannot be read adds nothing and is named.
+    """
+    def newest_balance():
+        ends = [row["end"] for rows in ((facts.get("Assets") or {}).get("units") or {}).values() for row in rows
+                if isinstance(row, dict) and "start" not in row and str(row.get("filed", "9999")) <= str(cutoff)
+                and str(row.get("end", "9999")) <= str(cutoff)]
+        return max(ends, default=None)
+
+    latest = newest_balance()
+    if latest is None:
+        return facts, ()
+    try:
+        recent = _cached_json(_SUBMISSIONS_URL.format(cik=cik), f"submissions-CIK{cik}.json")["filings"]["recent"]
+        listed = [(form, filed, report, accession) for form, filed, report, accession in zip(
+            recent["form"], recent["filingDate"], recent["reportDate"], recent["accessionNumber"], strict=True)
+            if form in ("10-Q", "10-K") and report and latest < report <= str(cutoff) and filed <= str(cutoff)]
+    except (NoMarketDataError, VendorUnavailableError, KeyError, TypeError, ValueError):
+        return facts, ()
+    if not listed:
+        return facts, ()
+    merged, notes = deepcopy(facts), []
+    for form, filed, report, accession in sorted(listed, key=lambda row: row[2], reverse=True)[:_UNINDEXED_LIMIT]:
+        try:
+            read = _filing_statement_data(cik, accession)
+        except (NoMarketDataError, VendorUnavailableError, ValueError) as exc:
+            notes.append(f"The {form} for {report} (filed {filed}) is not in SEC's structured-data file and could not "
+                         f"be read from the filing itself ({exc}); its figures are not in this evidence.")
+            continue
+        added = 0
+        for fact in read["facts"]:
+            if fact.dimensions or not fact.concept.startswith("us-gaap:") or not fact.unit or fact.end > cutoff:
+                continue
+            value = int(fact.value) if fact.value == fact.value.to_integral_value() else float(fact.value)
+            row = {"end": str(fact.end), "val": value, "filed": filed, "form": form, "accn": accession,
+                   "instance_url": read["url"], "instance_hash": read["content_hash"]}
+            if fact.start is not None:
+                row["start"] = str(fact.start)
+            rows = merged.setdefault(fact.name, {"units": {}}).setdefault("units", {}).setdefault(fact.unit, [])
+            if not any(r.get("end") == row["end"] and r.get("start") == row.get("start") and r.get("val") == value
+                       and r.get("accn") == accession for r in rows):
+                rows.append(row)
+                added += 1
+        if added:
+            notes.append(f"The {form} for {report} (filed {filed}, {accession}) is not yet in SEC's structured-data "
+                         "file; its figures are read from the filing itself.")
+    return merged, tuple(notes)
+
+
 _SPLIT_SHARES_TAG = "WeightedAverageNumberOfDilutedSharesOutstanding"
 
 
@@ -736,6 +800,7 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
     facts = (data.get("facts") or {}).get("us-gaap")
     if not isinstance(facts, dict) or not facts:
         raise NoMarketDataError(ticker, ticker, "US filer with no us-gaap facts")
+    facts, unindexed_notes = _with_unindexed_filings(cik, facts, cutoff)
     cache = Path(get_config()["data_cache_dir"]) / "sec_edgar" / f"CIK{cik}.json"
     observed = datetime.fromtimestamp(cache.stat().st_mtime, UTC) if cache.exists() else datetime.now(UTC)
     snapshot_hash = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -842,8 +907,9 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
             identity = hashlib.sha256(json.dumps([cik, metric, record], sort_keys=True).encode()).hexdigest()
             locator = f"us-gaap/{record['tag']}/{record['unit']}/{record.get('start', 'instant')}/{record['end']}/{record['filed']}"
             source_id = "sec-" + identity
-            sources[source_id] = SourceRecord(source_id=source_id, cik=cik, url=_FACTS_URL.format(cik=cik),
-                filed_date=record["filed"], retrieved_at=observed, content_hash=snapshot_hash,
+            sources[source_id] = SourceRecord(source_id=source_id, cik=cik,
+                url=record.get("instance_url") or _FACTS_URL.format(cik=cik),
+                filed_date=record["filed"], retrieved_at=observed, content_hash=record.get("instance_hash") or snapshot_hash,
                 locator=locator, accession=record.get("accn"), form=record.get("form", "unknown"))
             records[identity] = FinancialFact(fact_id=identity, metric=metric, value=Decimal(str(record["val"])),
                 unit=record["unit"], cik=cik, period_start=record.get("start"), period_end=record["end"],
@@ -929,7 +995,7 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
         warnings=("Companyfacts coverage excludes issuer-specific narrative and untagged disclosures; this is not a complete financial validation.",
                   *((f"These figures were filed by the predecessor registrant (CIK {cik}); the ticker passed to a new "
                      f"registrant (CIK {listed}) on {succession['effective']}: {succession['source']}.",) if succession else ()),
-                  *split_notes, *peer_gaps)))
+                  *unindexed_notes, *split_notes, *peer_gaps)))
 
 
 def _displayed_current_balance(block: str, label: str) -> Decimal | None:
