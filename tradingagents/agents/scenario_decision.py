@@ -496,7 +496,19 @@ def retry_feedback(state, replayed) -> str:
     return " ".join(part for part in parts if part)
 
 
-def render_cases_for_manager(cases, required=None) -> str:
+def _band_sentence(band) -> str:
+    """How wide Fair is, said to the manager before it answers; empty when no band is supplied."""
+    if not band:
+        return ""
+    points, source = band
+    where = "the caller's setting, from the portfolio file" if source == "portfolio file" else "the app's default"
+    return (f"Fair means the return your accepted cases give is within {Decimal(points):g} points of the required "
+            f"return, above or below ({where}); outside that it is Attractive or Unattractive. A missing figure or "
+            "an unanswered question is not by itself evidence against the stock: a view on the other side of that "
+            "line needs a named fact outside the scenarios. ")
+
+
+def render_cases_for_manager(cases, required=None, band=None) -> str:
     if not cases:
         return "No priced scenario case in this run; omit scenario_view."
     valued = all(case.get("value_today") for case in cases)
@@ -526,7 +538,8 @@ def render_cases_for_manager(cases, required=None) -> str:
         + "other way by more than 10 percent, state why in rating_basis_reason."
         + " Give two separate answers. stock_view is your view of the stock alone, as if none were held: Attractive, "
           "Fair or Unattractive against the required return; code prints its reading of your scenarios beside it, and a "
-          "view that differs needs stock_view_reason. The rating is the position action for this caller's position "
+          "view that differs needs stock_view_reason. " + _band_sentence(band)
+        + "The rating is the position action for this caller's position "
           "and portfolio. The two may differ (an attractive stock held too large is still a trim); then say why in "
           "rating_basis_reason, in words: figures of the caller's portfolio are not published. A Fair stock held "
           "at its standard weight is a Hold; a trim or an addition there needs a named portfolio reason."

@@ -39,6 +39,7 @@ from tradingagents.agents.event_view import (
 from tradingagents.agents.rating import parse_rating
 from tradingagents.agents.required_return import rate_from_state
 from tradingagents.agents.scenario_decision import (
+    hold_band,
     priced_cases,
     render_cases_for_manager,
     retry_feedback,
@@ -91,7 +92,7 @@ def create_portfolio_manager(llm):
             with contextlib.suppress(ValidationError, ValueError, TypeError, KeyError):
                 replayed = annotate_disputed_cases(state, replay_cases(state))
         scenario_cases = with_value_today(priced_cases(replayed), state)
-        scenario_context = render_cases_for_manager(scenario_cases, state.get("required_return"))
+        scenario_context = render_cases_for_manager(scenario_cases, state.get("required_return"), band=hold_band(state))
         # The six-month view is asked for only when an answer could be used: weights can move between at
         # least two cases, a required return is known, and an earlier decision left open conditions.
         event_context = render_events_for_manager(
