@@ -886,6 +886,13 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
     balance_end = max(asset_ends) if asset_ends else None
     outside_interests = balance_end is not None and any(
         instants(metric, balance_end) for metric in identity_metrics - {LIABILITIES_AND_EQUITY, TOTAL_EQUITY})
+    if balance_end is not None and not outside_interests:
+        # Outside owners shown only in the total-equity line (Morgan Stanley tags no separate balance for them):
+        # a total equity that differs from parent equity is itself the evidence of them.
+        total = {Decimal(str(v["val"])) for v in instants(TOTAL_EQUITY, balance_end)}
+        parent = {Decimal(str(v["val"])) for v in instants("Stockholders Equity", balance_end)
+                  if v.get("tag") == "StockholdersEquity"}
+        outside_interests = len(total) == 1 and len(parent) == 1 and total != parent
     no_total_liabilities = balance_end is not None and not instants("Total Liabilities", balance_end)
     keep_identity = (outside_interests or no_total_liabilities) and not ambiguous_identity
     for metric, (quarter, annual) in selected.items():

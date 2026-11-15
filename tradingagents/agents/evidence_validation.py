@@ -250,6 +250,8 @@ def latest_balance_check(package: EvidencePackage, source_precision=None):
         # One balance filed under two tags (the line and its inclusive total) is one line, counted once.
         temporary = sorted(temporary, key=lambda f: f.metric)[:1]
     outside = temporary or any(f.metric == NONCONTROLLING for f in at_end)
+    # Outside owners shown only in the total-equity line: a total that differs from parent equity is them.
+    outside = outside or (total_equity is not None and total_equity.value != by_id[ids[2]].value)
     if outside and total_equity is not None and len(temporary) <= 1:
         # Outside interests sit between liabilities and the parent's equity; the identity uses consolidated equity.
         wide = (ids[0], ids[1], total_equity.fact_id, *(f.fact_id for f in temporary))
