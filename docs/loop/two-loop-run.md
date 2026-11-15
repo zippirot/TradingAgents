@@ -81,3 +81,19 @@ Stopped: Chubb 4, Duke 4, Morgan Stanley 4, IBM 3, Prologis 1, Target 1. Rated w
 - `end2` was started one commit earlier (ad731c1a). The later commit only changes what happens for a filing with conflicting figures, which before raised an error. Any `end2` run that stopped with "SEC unavailable" is re-run on the final commit; all others are identical under both.
 - `mid3` (loop A's code on set 3, which loop A never saw) against `start3`: rated 83 to 84; views A/F/U 5/33/44 to 4/53/26; view differs from code's reading 18 of 79 to 5 of 80; Underweight or Sell 65 to 63 (loop B's rule is not in this code); direction right by view 19 of 49 to 11 of 30. Telling the manager the band removed most of its departures from its own arithmetic.
 - `end2` against `start2` (set 2, 100 runs each): rated 97 to 98 (NextEra 08-03; the two left are Exxon's dates from July, by the user's decision); with a view 97 to 98; views A/F/U 6/55/36 to 5/78/15; view differs from code's reading 21 of 93 to 1 of 98; ratings Underweight 72, Hold 17, Overweight 8 to Underweight 21, Hold 66, Overweight 11; Fair views rated Underweight 36 to 6; direction right by view 24 of 42 to 14 of 20; mean result against the market for Unattractive views -1.2 to -2.7, Attractive -3.1 to +1.9. No rating or view lost. No run stopped on "SEC unavailable" other than Exxon, so none needed re-running on the later commit.
+- `end3` against `start3` (set 3, 100 runs each; `mid3` between): rated 83, 84, 96; with a view 82, 83, 94; views A/F/U 5/33/44, 4/53/26, 3/64/27; view differs from code's reading 18 of 79, 5 of 80, 1 of 91; ratings Underweight 65, Hold 13, Overweight 5 at the start and Underweight 29, Hold 65, Overweight 2 at the end; Fair views rated Underweight 21 to 2; direction right by view 19 of 49, 11 of 30, 11 of 30. Stopped at the end, 4: IBM 3 (the 1m balance residual, for the user), Prologis 08-03 (its June figures are not in SEC's file and its 10-Q covers two registrants). Rated with no view, 2: FedEx 05-01 (after its Freight separation; as at the start) and Target 07-01 (the manager returned no stock view in that one run; cases priced; not a code path). No rating lost.
+
+## Result, start to end (200 runs each side)
+
+| | Start | End |
+|---|---|---|
+| Rated | 180 | 194 |
+| With a view | 179 | 192 |
+| Rated Underweight or Sell | 137 | 50 |
+| Rated Hold | 30 | 131 |
+| Manager's view differs from code's reading | 39 of 172 | 2 of 189 |
+| Fair views rated Underweight | 57 | 8 |
+| Direction right, of views that took a side | 43 of 91 (47%) | 25 of 50 (50%) |
+
+Final code `79ae8a49` (records after it). Suite 4,945 passed; ruff clean. Not installed.
+Open for the user: install; IBM's balance residual; Exxon's dates from July 2026 (left by their decision).

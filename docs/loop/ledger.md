@@ -788,3 +788,9 @@ Start numbers and the full list are in `docs/loop/two-loop-run.md`. In short:
 - B3 (commit before 594ac53a): at band 15, 32 of 51 Fair stocks not held on set 2 and 21 of 33 on set 3 were rated Underweight, with reasons that restated the valuation. Rule added beside "Fair at standard weight is a Hold": a Fair stock that is not held is a Hold unless a portfolio reason is named; told before, asked once, code never changes the rating.
 - B4 `446974ea` Duke: document ceiling 16 MB to 24 MB. B5 Target: filing request budget 10 to 16, 90 to 150 seconds.
 - For the user, not built: IBM's 1m balance residual (loosens a required check).
+
+### Two-loop run finished: 10 changes, measured start to end (2026-11-15)
+Detail and every label in `docs/loop/two-loop-run.md`. Final code `79ae8a49`; suite 4,945; ruff clean; bench only.
+Start (`start2`, `start3`, app code = installed d0769ae5, test band 15) to end (`end2` at ad731c1a, `end3` at the final commit), 200 runs each side: rated 180 to 194; with a view 179 to 192; Underweight or Sell 137 to 50; Hold 30 to 131; the manager's view differs from code's reading 39 of 172 to 2 of 189; Fair views rated Underweight 57 to 8; direction right among views that took a side 43 of 91 (47%) to 25 of 50 (50%): 57% to 70% on set 2, 39% to 37% on set 3. No rating lost on either list.
+Follow-ups found by the confirming runs and fixed inside the run: Morgan Stanley's 10-Q in an older filing list; Chubb's case dated on a stale cash balance; a regression of A1 on Prologis (a filing for two registrants), fixed so such a filing is skipped and named.
+Left open: IBM's 1m balance residual (would loosen the balance-sheet check; the user's decision); Prologis 08-03; Exxon from July 2026; FedEx 05-01 with no view. Accuracy is unchanged within what these samples can show; the six-month re-read in February 2027 remains the test of it.
