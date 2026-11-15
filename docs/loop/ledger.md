@@ -743,3 +743,9 @@ Completed in both passes: 20 of the 65 pairs, plus Booking's four.
 - Booking (`up1`, final code): 4 of 4 with three cases, a view and a value against the price: Underweight/Unattractive (gaps -5.0, -7.9, -10.6) and Hold/Fair (-1.1). Was Hold with no view on all four.
 - The 20 pairs, same pairs before and after: two-case runs 2 of 40 before, 0 of 40 after. View flips between identical passes 3 of 20 before, 3 of 20 after. Gap movement between identical passes: median 3.3 points before, 1.6 after; over 5 points 7 before, 3 after. Rated and with a view 20 of 20 in every pass. Views after: 24 Unattractive, 11 Fair, 5 Attractive (before: 31, 4, 5).
 Not a verdict: 20 pairs is too few, and the companies that dropped the upside before (Oracle 06-01, Intuit, Johnson & Johnson, Abbott, Texas Instruments, Lockheed 08-03) are mostly among the runs that did not complete. To finish: re-run the 45 missing pairs in each pass once the limit resets (same labels; only the missing ones).
+
+### User decisions 2026-11-14 ("Follow your recommendations 1-4")
+1. Finish the upside measurement after the plan's limit resets, re-running only the missing runs; no OpenRouter. A background job probes with one needed run every 30 minutes (at most 30 hours), then runs the rest four at a time.
+2. Run volume: the user set no figure. Working ceiling adopted by me until they say otherwise: about 250 runs a day on their plan, so their own use is not crowded out. A full 100-run pass plus targeted runs fits; two full passes in a day does not.
+3. Exxon dates from 2026-07-01 on: left until its first annual report under the new registrant (about February 2027).
+4. Install waits for the finished measurement, so Booking, Exxon and the upside change go in on one verified commit.
