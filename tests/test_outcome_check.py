@@ -40,3 +40,6 @@ def test_a_named_set_is_its_own_file_and_shares_no_company_with_an_earlier_one()
     first, new = json.loads(outcome_check.SET.read_text()), json.loads(second.read_text())
     assert len(set(new["tickers"])) == 25 and not set(new["tickers"]) & set(first["tickers"])
     assert new["dates"] == first["dates"]
+    third = json.loads(outcome_check.set_path("3").read_text())
+    assert len(set(third["tickers"])) == 25 and not set(third["tickers"]) & (set(first["tickers"]) | set(new["tickers"]))
+    assert third["dates"] == first["dates"]

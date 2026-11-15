@@ -1,0 +1,6 @@
+{
+ "note": "Third set for the outcome check (loop B of the two-loop run, 2026-11-15). Chosen by rule: 25 companies, none in an earlier set, spread across sectors, with a bank, an insurer and a property company. Same dates as sets 1 and 2. Compare a label only with a baseline run on this same set.",
+ "dates": ["2026-05-01", "2026-06-01", "2026-07-01", "2026-08-03"],
+ "tickers": ["NVDA", "AVGO", "AMD", "IBM", "NOW", "MRK", "ABBV", "AMGN", "MDT", "WFC", "CB", "MS", "PM",
+             "MDLZ", "CL", "AMZN", "TGT", "RTX", "GE", "FDX", "COP", "DUK", "LIN", "PLD", "T"]
+}
