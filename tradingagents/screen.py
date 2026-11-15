@@ -23,7 +23,8 @@ def source_checks() -> tuple[str, ...]:
 def screen(ticker: str, as_of: str) -> dict:
     """One ticker's required source checks. A failure to fetch or assess is reported, never raised."""
     from tradingagents.agents.evidence_validation import create_evidence_gate
-    row = {"ticker": ticker.upper(), "as_of": as_of, "passes": False, "checks": {}, "reasons": []}
+    row = {"ticker": ticker.upper(), "as_of": as_of, "passes": False, "conditional": False, "checks": {},
+           "reasons": [], "notes": []}
     try:
         result = create_evidence_gate(["fundamentals"])({
             "company_of_interest": row["ticker"], "trade_date": as_of, "asset_type": "stock", "fundamentals_report": ""})
@@ -31,23 +32,46 @@ def screen(ticker: str, as_of: str) -> dict:
     except Exception as exc:  # noqa: BLE001 - one unreadable company must not stop the list
         row["reasons"] = [f"could not be assessed: {type(exc).__name__}: {str(exc)[:200]}"]
         return row
-    for code in source_checks():
-        check = found.get(code) or {"status": "unavailable", "message": "check not completed"}
-        row["checks"][code] = check["status"]
+    # Judged as a run judges it: a bank's or insurer's net-debt and cash-spending checks do not stop it, and any
+    # other company stopped only by those two is rated when its valuation cases are earnings cases.
+    from types import SimpleNamespace
+
+    from tradingagents.agents.evidence_validation import (
+        evidence_quality,
+        financial_kind,
+        perimeter_only_gaps,
+    )
+    checks = [found.get(code) or {"code": code, "status": "unavailable", "message": "check not completed"}
+              for code in source_checks()]
+    kind = financial_kind(SimpleNamespace(facts=[SimpleNamespace(locator=str(fact.get("locator", "")))
+                                                 for fact in (result.get("financial_evidence") or {}).get("facts", [])]))
+    quality = evidence_quality([*checks, {"code": "material_claims", "status": "pass", "message": SOURCE_CHECK_NOTE}],
+                               financial=kind)
+    held = perimeter_only_gaps(quality)
+    stops = quality["status"] == "insufficient" and not held
+    for check in checks:
+        row["checks"][check["code"]] = check["status"]
         if check["status"] != "pass":
-            row["reasons"].append(f"{code}: {check['status']}: {str(check.get('message') or '')[:200]}")
-    row["passes"] = not row["reasons"]
+            line = f"{check['code']}: {check['status']}: {str(check.get('message') or '')[:200]}"
+            (row["reasons"] if stops else row["notes"]).append(line)
+    row["conditional"] = bool(held)
+    row["passes"] = quality["status"] != "insufficient"
     return row
 
 
 def render(rows: list[dict]) -> str:
     codes = source_checks()
-    lines = ["Ticker | Result | Required source checks passed | First reason it stops", "--- | --- | --- | ---"]
+    lines = ["Ticker | Result | Required source checks passed | First reason or note", "--- | --- | --- | ---"]
     for row in rows:
         passed = sum(status == "pass" for status in row["checks"].values())
-        lines.append(f"{row['ticker']} | {'can be analysed' if row['passes'] else 'stops before the debate'} | "
-                     f"{passed} of {len(codes)} | {row['reasons'][0] if row['reasons'] else ''}")
-    lines += ["", f"{sum(row['passes'] for row in rows)} of {len(rows)} pass. {SOURCE_CHECK_NOTE}."]
+        result = ("can be analysed" if row["passes"] else "can be analysed on earnings cases only"
+                  if row.get("conditional") else "stops before the debate")
+        first = (row["reasons"] or row.get("notes") or [""])[0]
+        lines.append(f"{row['ticker']} | {result} | {passed} of {len(codes)} | {first}")
+    conditional = sum(bool(row.get("conditional")) for row in rows)
+    lines += ["", f"{sum(row['passes'] for row in rows)} of {len(rows)} pass"
+              + (f"; {conditional} more can be analysed on earnings cases only" if conditional else "")
+              + f". {SOURCE_CHECK_NOTE}."]
     return "\n".join(lines)
 
 

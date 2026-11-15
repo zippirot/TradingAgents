@@ -27,12 +27,32 @@ def test_a_company_passes_when_every_required_source_check_passes(monkeypatch):
     assert "material_claims" not in screen.source_checks() and len(screen.source_checks()) >= 5
     good, large, missing, broken = (screen.screen(t, "2026-11-10") for t in ("docn", "MSFT", "CAT", "BOOM"))
     assert good["passes"] and good["ticker"] == "DOCN" and good["reasons"] == []
-    assert not large["passes"] and large["reasons"] == ["obligation_perimeter: unavailable: obligation_perimeter message"]
+    # A company stopped only by net debt or cash spending is rated when its cases are earnings cases (2026-11-14);
+    # the screen says so and does not count it as a plain pass (changed 2026-11-15: it used to say "stops").
+    assert not large["passes"] and large["conditional"] and large["reasons"] == []
+    assert large["notes"] == ["obligation_perimeter: unavailable: obligation_perimeter message"]
     assert not missing["passes"] and missing["checks"]["balance_sheet"] == "unavailable"
     assert not broken["passes"] and broken["reasons"] == ["could not be assessed: RuntimeError: SEC unreachable"]
     text = screen.render([good, large, broken])
-    assert "DOCN | can be analysed |" in text and "MSFT | stops before the debate |" in text
-    assert "1 of 3 pass." in text
+    assert "DOCN | can be analysed |" in text and "MSFT | can be analysed on earnings cases only |" in text
+    assert "BOOM | stops before the debate |" in text
+    assert "1 of 3 pass; 1 more can be analysed on earnings cases only." in text
+
+
+def test_a_bank_passes_with_its_two_checks_noted_and_a_contradiction_still_stops(monkeypatch):
+    def create(selected):
+        def gate(state):
+            failed = state["company_of_interest"] == "BAD"
+            return {"financial_evidence": {"facts": [{"locator": "us-gaap/Deposits/USD/instant/2026-09-30/2026-11-01"}]},
+                    "evidence_quality": {"checks": [
+                        {"code": code, "message": f"{code} message", "status":
+                         ("fail" if failed else "unavailable") if code in ("obligation_perimeter", "cash_flow_perimeter") else "pass"}
+                        for code in evidence_validation.REQUIRED_FINANCIAL_CHECKS]}}
+        return gate
+    monkeypatch.setattr(evidence_validation, "create_evidence_gate", create)
+    bank, bad = screen.screen("JPM", "2026-11-10"), screen.screen("BAD", "2026-11-10")
+    assert bank["passes"] and not bank["conditional"] and len(bank["notes"]) == 2 and bank["reasons"] == []
+    assert not bad["passes"] and not bad["conditional"] and len(bad["reasons"]) == 2
 
 
 def test_the_command_drops_model_keys_and_lists_each_ticker_once(monkeypatch, capsys):
