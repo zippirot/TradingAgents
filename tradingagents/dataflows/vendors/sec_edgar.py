@@ -365,6 +365,7 @@ def _with_unindexed_filings(cik: str, facts: dict, cutoff: date) -> tuple[dict, 
     return merged, tuple(notes)
 
 
+_OPTIONAL_PER_SHARE_METRICS = frozenset({"Dividends Declared Per Share"})
 _SPLIT_SHARES_TAG = "WeightedAverageNumberOfDilutedSharesOutstanding"
 
 
@@ -858,6 +859,11 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
                 if metric in identity_metrics:
                     quarter, annual = {}, {}
                     ambiguous_identity.add(metric)
+                elif ambiguity and metric in _OPTIONAL_PER_SHARE_METRICS:
+                    # A dividend declared in two currencies (Chubb) has no single per-share figure. It is left
+                    # out of the return and said; nothing is chosen between the two.
+                    quarter, annual = {}, {}
+                    peer_gaps.append(f"{metric} ambiguous at {ambiguity.group(1)}; tag not used")
                 elif ambiguity and metric in _BORROWING_DETAIL_METRICS:
                     # A debt tag stated more than one way for a date (PepsiCo tags one by currency of issue) is a
                     # breakdown, not a total. The tag gives nothing; borrowings then come from the filed
