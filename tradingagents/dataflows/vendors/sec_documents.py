@@ -696,7 +696,7 @@ def exhibit_url(filing: FilingReference, href: str) -> str | None:
     return candidate
 
 
-_DOCUMENT_TRANSPORT_MAX_BYTES = 16_000_000
+_DOCUMENT_TRANSPORT_MAX_BYTES = 24_000_000  # Duke Energy's combined 10-K is 16.1 MB
 
 
 class DocumentClient:
