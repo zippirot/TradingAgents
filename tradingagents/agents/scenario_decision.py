@@ -211,6 +211,17 @@ def _standing(state) -> str | None:
         return None
 
 
+def _nothing_held(state) -> bool:
+    """Whether the caller's portfolio is known and holds none of this stock."""
+    from tradingagents.portfolio import sizing_from_state
+
+    try:
+        sizing = sizing_from_state(state)
+        return sizing.get("standing") is not None and Decimal(str(sizing.get("quantity"))) == 0
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return False
+
+
 def _group_note(state) -> str:
     """The measured sector group beside a trim on a Fair stock at standard weight; '' when it was not measured."""
     from tradingagents.portfolio import sizing_from_state
@@ -391,6 +402,9 @@ def summarize(state, replayed) -> dict:
         if contrary and view == "Fair" and summary["standing"] == "at":
             summary["contrary_basis"] = "fair_at_standard"
             summary["group_note"] = _group_note(state)
+        # And a second: a Fair stock that is not held, and a rating below Hold. There is nothing to trim.
+        elif contrary and view == "Fair" and rating in _BEARISH and _nothing_held(state):
+            summary["contrary_basis"] = "fair_not_held"
     summary["consistency"] = ("consistent" if not contrary else
                               "explained" if summary["rating_basis_reason"] else "unexplained")
     # A reason may argue against the code's return figure, but it may not restate it backwards.
@@ -452,6 +466,14 @@ def retry_feedback(state, replayed) -> str:
             "portfolio reason (for example concentration in related holdings, or a loss-budget breach). State it in "
             "words: a sentence with a figure of the caller's portfolio is not published. Restating the valuation is not a portfolio reason. If you have already named one, resubmit "
             "unchanged. Do not change the stock view to fit.")
+    elif summary.get("contrary_basis") == "fair_not_held":        # asked once whatever reason was given
+        parts.append(
+            f"Your stock_view is Fair, the caller holds none of this stock, and your rating is "
+            f"{state.get('final_rating')}. With nothing held there is nothing to trim, and Hold opens no position: on "
+            "the caller's scale a Fair stock that is not held is a Hold. Resubmit the complete decision: rate Hold, "
+            "or keep your rating and name in rating_basis_reason the portfolio reason, in words. Restating the "
+            "valuation is not a portfolio reason. If you have already named one, resubmit unchanged. Do not change "
+            "the stock view to fit.")
     elif summary.get("consistency") == "unexplained" and summary.get("contrary_basis") == "action_against_view":
         parts.append(
             f"Your stock_view is {summary['stock_view']} and your rating, the position action, is "
@@ -542,7 +564,9 @@ def render_cases_for_manager(cases, required=None, band=None) -> str:
         + "The rating is the position action for this caller's position "
           "and portfolio. The two may differ (an attractive stock held too large is still a trim); then say why in "
           "rating_basis_reason, in words: figures of the caller's portfolio are not published. A Fair stock held "
-          "at its standard weight is a Hold; a trim or an addition there needs a named portfolio reason."
+          "at its standard weight is a Hold; a trim or an addition there needs a named portfolio reason. So is a "
+          "Fair stock that is not held: there is nothing to trim and Hold opens no position, so a rating below "
+          "Hold there needs a named portfolio reason too."
         + " Start from equal weights across the cases you accept. Move a weight away from equal only for evidence "
           "specific to this company, and state in weight_basis, case by case, what that evidence is and how far it "
           "moves the weight. A general sense that the downside matters more, or that the base case is the central "
@@ -621,7 +645,7 @@ def render(summary) -> list[str]:
             + (f" Why it differs from that reading (unvalidated): {summary['stock_view_reason']}"
                if summary.get("view_check") == "explained" else
                " It differs from that reading and no reason was given." if summary.get("view_check") == "unexplained" else ""))
-        against = summary.get("contrary_basis") in ("action_against_view", "fair_at_standard")
+        against = summary.get("contrary_basis") in ("action_against_view", "fair_at_standard", "fair_not_held")
         lines.append(
             f"Position action: {summary.get('position_action') or 'not recorded'} (what to do with the caller's position; "
             "sizes are in the Position and sizing block)."
@@ -632,6 +656,9 @@ def render(summary) -> list[str]:
                "follows from the scale is Hold; the reason above is what the manager gives for departing from it."
                + (summary.get("group_note") or "")
                if summary.get("contrary_basis") == "fair_at_standard" else
+               " Code note: nothing is held and the stock view is Fair, so the action that follows from the scale is "
+               "Hold; the reason above is what the manager gives for departing from it."
+               if summary.get("contrary_basis") == "fair_not_held" else
                f" Code note: the position is {summary['standing']} its standard weight; the figures are in the Position "
                "and sizing block." if against and summary.get("standing") else ""))
     if summary.get("conditional_hold"):
