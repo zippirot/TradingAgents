@@ -159,6 +159,12 @@ def validate_calculation_lineage(package: EvidencePackage) -> list[str]:
                         derive_common_income_as_net_income,
                     )
                     expected = derive_common_income_as_net_income(inputs[0], package.facts)
+                elif fact.formula_id == "refiled_share_count_ratio_v1" and len(inputs) == 2:
+                    from tradingagents.dataflows.financial_evidence import derive_split_ratio
+                    expected = derive_split_ratio(inputs[0], inputs[1], fact.value)
+                elif fact.formula_id == "restated_for_filed_split_v1" and len(inputs) == 2:
+                    from tradingagents.dataflows.financial_evidence import derive_split_restated
+                    expected = derive_split_restated(*inputs)
                 elif fact.formula_id == "four_quarter_sum_v1":
                     expected = derive_ttm(inputs)
                 elif fact.formula_id == "liabilities_and_equity_less_equity_v1":

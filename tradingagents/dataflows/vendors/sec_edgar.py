@@ -301,6 +301,55 @@ def as_registered(cik: str | None, as_of_date: str) -> str | None:
     return link["predecessor"] if link else cik
 
 
+_SPLIT_SHARES_TAG = "WeightedAverageNumberOfDilutedSharesOutstanding"
+
+
+def _filed_split(facts: dict, cutoff: date) -> dict | None:
+    """A share split shown by the filer's own refiling: one period's diluted shares filed on two share counts.
+
+    Returns the first-filed and refiled rows of the most recently refiled period, or None. A refiling that
+    differs by less than half is an ordinary correction, not a split.
+    """
+    periods: dict = {}
+    for row in ((facts.get(_SPLIT_SHARES_TAG) or {}).get("units") or {}).get("shares", []):
+        try:
+            if (not isinstance(row, dict) or row.get("segment") or row.get("dimensions") or not row.get("start")
+                    or date.fromisoformat(row["filed"]) > cutoff or Decimal(str(row["val"])) <= 0):
+                continue
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            continue
+        periods.setdefault((row["start"], row["end"]), []).append(row)
+    found = None
+    for rows in periods.values():
+        rows.sort(key=lambda row: (row["filed"], str(row.get("accn", ""))))
+        first, last = rows[0], rows[-1]
+        if first["filed"] == last["filed"] or Decimal(str(last["val"])) / Decimal(str(first["val"])) < Decimal("1.5"):
+            continue
+        # The first filing that carries the new count for this period.
+        refiled = next(row for row in rows if Decimal(str(row["val"])) / Decimal(str(first["val"])) >= Decimal("1.5"))
+        if found is None or refiled["filed"] > found["refiled"]["filed"]:
+            found = {"first": first, "refiled": refiled}
+    return found
+
+
+def _price_record_split(ticker: str, after: date, through: date, as_of: str) -> Decimal | None:
+    """The split the price record shows after ``after`` and up to ``through``; None when it shows none or is unavailable."""
+    from tradingagents.dataflows.vendors.yahoo.price_observation import get_price_observation
+
+    try:
+        observed = get_price_observation(ticker, as_of, str(after))
+        if observed.get("status") != "available" or not observed.get("coverage_complete") \
+                or date.fromisoformat(observed["coverage_start"]) > after:
+            return None
+        ratio = Decimal(1)
+        for split in observed.get("splits") or ():
+            if after < date.fromisoformat(split["session_date"]) <= through:
+                ratio *= Decimal(str(split["ratio"]))
+        return ratio if ratio != 1 else None
+    except Exception:  # noqa: BLE001 - an unavailable price record means no confirmation, never a restatement
+        return None
+
+
 def _span_index(fact: dict, spans: tuple[tuple[int, int], ...]) -> int | None:
     """Which of ``spans`` a duration fact covers (0 for an instant fact), or None."""
     if "start" not in fact:
@@ -561,6 +610,72 @@ def _derived_total_liabilities(data, records, end, derive):
         return None
 
 
+def _restate_for_split(ticker, facts, cutoff, as_of_date, cik, observed, snapshot_hash, records, sources) -> tuple[str, ...]:
+    """Put per-share figures filed before a share split on the share count in use since; returns the notes to show.
+
+    ``records`` and ``sources`` are changed in place, and only when the filer's own refiling and the price record
+    agree on the split. The filed figure stays, renamed "(before split)".
+    """
+    from tradingagents.dataflows.financial_evidence import (
+        BEFORE_SPLIT,
+        FIRST_FILED_SHARES,
+        SPLIT_METRICS,
+        FinancialFact,
+        SourceRecord,
+        derive_split_ratio,
+        derive_split_restated,
+    )
+
+    found = _filed_split(facts, cutoff)
+    if found is None:
+        return ()
+    first, refiled = found["first"], found["refiled"]
+    new_basis_from = date.fromisoformat(refiled["filed"])
+    period = (date.fromisoformat(refiled["start"]), date.fromisoformat(refiled["end"]))
+    current = next((f for f in records.values() if f.metric == "Weighted Average Diluted Shares" and f.origin == "reported"
+                    and f.value == Decimal(str(refiled["val"])) and (f.period_start, f.period_end) == period), None)
+
+    def filed_on(fact):
+        return max((sources[i].filed_date for i in fact.source_ids if i in sources), default=None)
+
+    old = [f for f in records.values() if f.metric in SPLIT_METRICS and f.origin == "reported" and f.value is not None
+           and f.period_end < new_basis_from and (when := filed_on(f)) is not None and when < new_basis_from]
+    if current is None or not old:
+        return ()
+    last_old = max(filed_on(f) for f in old)
+    stated = _price_record_split(ticker, last_old, new_basis_from, as_of_date)
+    refused = ("A share split is shown by the filer's refiled share count but per-share figures filed before "
+               f"{new_basis_from} are not restated: ")
+    if stated is None:
+        return (refused + "the price record shows no split between the two filings, or is unavailable.",)
+    identity = hashlib.sha256(json.dumps([cik, FIRST_FILED_SHARES, first], sort_keys=True).encode()).hexdigest()
+    source_id = "sec-" + identity
+    as_first = FinancialFact(
+        fact_id=identity, metric=FIRST_FILED_SHARES, value=Decimal(str(first["val"])), unit="shares", cik=cik,
+        period_start=first["start"], period_end=first["end"], as_of=cutoff, source_ids=(source_id,),
+        locator=f"us-gaap/{_SPLIT_SHARES_TAG}/shares/{first['start']}/{first['end']}/{first['filed']}")
+    try:
+        ratio = derive_split_ratio(as_first, current, stated)
+    except ValueError:
+        return (refused + f"the refiled share count does not agree with the {stated.normalize():f}-for-1 split in "
+                "the price record.",)
+    sources[source_id] = SourceRecord(source_id=source_id, cik=cik, url=_FACTS_URL.format(cik=cik),
+        filed_date=first["filed"], retrieved_at=observed, content_hash=snapshot_hash, locator=as_first.locator,
+        accession=first.get("accn"), form=first.get("form", "unknown"))
+    records[as_first.fact_id] = as_first
+    records[ratio.fact_id] = ratio
+    for fact in old:
+        before = fact.model_copy(update={"metric": fact.metric + BEFORE_SPLIT})
+        records[fact.fact_id] = before
+        restated = derive_split_restated(before, ratio)
+        records[restated.fact_id] = restated
+    return (f"Per-share figures and share counts filed before {new_basis_from} are restated for the "
+            f"{stated.normalize():f}-for-1 share split: the filer's diluted shares for {first['start']} to {first['end']} "
+            f"were filed as {Decimal(str(first['val'])):,.0f} on {first['filed']} and as {Decimal(str(refiled['val'])):,.0f} "
+            f"on {refiled['filed']}, and the price record shows the same split. The filed figures stay in the "
+            'evidence as "(before split)".',)
+
+
 def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definitions: bool = False,
                            period_floor: date | None = None):
     """Bounded exact SEC facts, retaining the source fragment for each value.
@@ -809,11 +924,12 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
             records.pop(hashlib.sha256(f"{cik}:{as_of_date}:Total Liabilities:missing".encode()).hexdigest(), None)
     if not sources:
         raise NoMarketDataError(ticker, ticker, f"no statement evidence filed by {as_of_date}")
+    split_notes = _restate_for_split(ticker, facts, cutoff, as_of_date, cik, observed, snapshot_hash, records, sources)
     return add_period_calculations(EvidencePackage(cik=cik, as_of=cutoff, facts=tuple(records.values()), sources=tuple(sources.values()),
         warnings=("Companyfacts coverage excludes issuer-specific narrative and untagged disclosures; this is not a complete financial validation.",
                   *((f"These figures were filed by the predecessor registrant (CIK {cik}); the ticker passed to a new "
                      f"registrant (CIK {listed}) on {succession['effective']}: {succession['source']}.",) if succession else ()),
-                  *peer_gaps)))
+                  *split_notes, *peer_gaps)))
 
 
 def _displayed_current_balance(block: str, label: str) -> Decimal | None:

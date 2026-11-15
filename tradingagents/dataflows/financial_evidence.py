@@ -375,7 +375,7 @@ def bounded_evidence_view(package: EvidencePackage) -> EvidencePackage:
     prioritized_groups = {}
     for metric in ("Revenue", "Diluted EPS", "Basic EPS", "Net Income", "Weighted Average Diluted Shares"):
         annual = next((f for f in groups.get(metric, ())
-                       if f.origin == "reported" and f.value is not None
+                       if usable_annual_eps(f) and f.value is not None
                        and f.period_start is not None
                        and 330 <= (f.period_end - f.period_start).days <= 400), None)
         if annual is not None:
@@ -496,6 +496,56 @@ def derive_profit_as_parent_income(profit: FinancialFact, others) -> FinancialFa
                          "or preferred share is implied")
     return _derived((profit,), profit.period_start, profit.period_end, profit.value, PROFIT_AS_PARENT_FORMULA,
                     metric="Net Income")
+
+
+SPLIT_RATIO_FORMULA = "refiled_share_count_ratio_v1"
+SPLIT_RESTATED_FORMULA = "restated_for_filed_split_v1"
+SPLIT_TOLERANCE = Decimal("0.005")
+BEFORE_SPLIT = " (before split)"
+FIRST_FILED_SHARES = "Weighted Average Diluted Shares (as first filed)"
+_PER_SHARE_METRICS = ("Diluted EPS", "Basic EPS", "Dividends Declared Per Share")
+_SHARE_COUNT_METRICS = ("Weighted Average Diluted Shares", "Weighted Average Basic Shares")
+SPLIT_METRICS = (*_PER_SHARE_METRICS, *_SHARE_COUNT_METRICS)
+
+
+def derive_split_ratio(first: FinancialFact, refiled: FinancialFact, stated) -> FinancialFact:
+    """The share split a filer's own refiling shows: one period's diluted shares, filed on the old and the new count.
+
+    ``stated`` is the split in the price record. It is accepted only when the filed ratio agrees with it within
+    half a percent (filed counts are rounded); the fact carries the stated ratio and names both filed counts.
+    """
+    stated = Decimal(str(stated))
+    if (first.metric != FIRST_FILED_SHARES or refiled.metric != "Weighted Average Diluted Shares"
+            or any(f.origin != "reported" or f.value is None or f.value <= 0 or f.unit != "shares" for f in (first, refiled))
+            or (first.period_start, first.period_end) != (refiled.period_start, refiled.period_end)
+            or first.period_start is None):
+        raise ValueError("a split ratio needs one period's diluted share count as first filed and as refiled")
+    filed = refiled.value / first.value
+    if stated < Decimal("1.5") or abs(filed / stated - 1) > SPLIT_TOLERANCE:
+        raise ValueError("the refiled share count does not agree with the split in the price record")
+    return _derived((first, refiled), first.period_start, first.period_end, stated, SPLIT_RATIO_FORMULA,
+                    metric="Share Split Ratio").model_copy(update={"unit": "ratio"})
+
+
+def derive_split_restated(original: FinancialFact, ratio: FinancialFact) -> FinancialFact:
+    """A per-share figure or share count filed before the split, put on the share count in use since."""
+    base = original.metric.removesuffix(BEFORE_SPLIT)
+    if (not original.metric.endswith(BEFORE_SPLIT) or base not in SPLIT_METRICS or original.origin != "reported"
+            or original.value is None or ratio.metric != "Share Split Ratio" or ratio.formula_id != SPLIT_RATIO_FORMULA
+            or not ratio.value or ratio.value < Decimal("1.5")):
+        raise ValueError("restatement needs a filed per-share figure or share count and a filed split ratio")
+    with localcontext() as ctx:
+        ctx.prec = 40
+        value = original.value * ratio.value if base in _SHARE_COUNT_METRICS else (original.value / ratio.value)
+    if base in _PER_SHARE_METRICS:
+        value = value.quantize(Decimal("0.000001")).normalize()
+    return _derived((original, ratio), original.period_start, original.period_end, value, SPLIT_RESTATED_FORMULA,
+                    metric=base).model_copy(update={"unit": original.unit})
+
+
+def usable_annual_eps(fact: FinancialFact) -> bool:
+    """A filed earnings-per-share figure, or one restated for a filed share split: a baseline a case may rest on."""
+    return fact.origin == "reported" or fact.formula_id == SPLIT_RESTATED_FORMULA
 
 
 COMMON_INCOME_FORMULA = "income_available_to_common_without_other_claims_v1"

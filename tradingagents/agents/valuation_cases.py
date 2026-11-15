@@ -22,6 +22,7 @@ from tradingagents.agents.valuation import (
     _Record,
     re_currency,
 )
+from tradingagents.dataflows.financial_evidence import usable_annual_eps
 
 
 class CapitalValue(_Record):
@@ -226,7 +227,7 @@ def _build_lines(request: EarningsCase, package) -> tuple[str, ...]:
 def price_earnings_case(request: EarningsCase, package, outlooks):
     """Value a share at forecast diluted EPS times the multiple. Earnings are after interest, so nothing is netted."""
     filed = _fact(package, request.eps_fact_id)
-    if filed.metric != "Diluted EPS" or filed.origin != "reported" or not _annual(filed.period_start, filed.period_end) \
+    if filed.metric != "Diluted EPS" or not usable_annual_eps(filed) or not _annual(filed.period_start, filed.period_end) \
             or filed.basis != "US-GAAP":
         raise ValueError("An earnings case needs the filed annual Diluted EPS fact as its baseline")
     if filed.value <= 0:
