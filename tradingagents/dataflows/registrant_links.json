@@ -1,0 +1,7 @@
+{
+ "note": "A company that now files under a new registrant, and the registrant it replaced. Hand-kept: add a row only with the SEC filing that announces the succession. The link is used only when both registrants' filed year-end figures agree.",
+ "links": [
+  {"company": "Exxon Mobil", "successor": "0002115436", "predecessor": "0000034088", "effective": "2026-07-01",
+   "source": "Form 8-K12B, accession 0001193125-26-291990, filed 2026-07-01"}
+ ]
+}

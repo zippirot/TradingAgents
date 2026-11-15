@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from tradingagents.dataflows.config import get_config
 from tradingagents.dataflows.errors import NoMarketDataError, VendorUnavailableError
 from tradingagents.dataflows.files import replace_file
-from tradingagents.dataflows.vendors.sec_edgar import _user_agent, cik_for
+from tradingagents.dataflows.vendors.sec_edgar import _user_agent, as_registered, cik_for
 
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:htm|html|xml)$", re.I)
 _ACCESSION = re.compile(r"\d{10}-\d{2}-\d{6}$")
@@ -846,7 +846,7 @@ _EXHIBITS_PER_8K = 4
 
 def get_filing_evidence(ticker: str, as_of_date: str) -> DisclosurePackage:
     cutoff = date.fromisoformat(as_of_date)
-    cik = cik_for(ticker)
+    cik = as_registered(cik_for(ticker), as_of_date)
     if cik is None:
         raise NoMarketDataError(ticker, ticker, "not a US SEC filer")
     client = DocumentClient(max_bytes=_DOCUMENT_TRANSPORT_MAX_BYTES)
@@ -1008,7 +1008,7 @@ def get_prior_quarter_evidence(ticker: str, as_of_date: str, current_report_date
     fetched, and failed/truncated retrieval stays an explicit package gap.
     """
     cutoff = date.fromisoformat(as_of_date)
-    cik = cik_for(ticker)
+    cik = as_registered(cik_for(ticker), as_of_date)
     if cik is None:
         raise NoMarketDataError(ticker, ticker, 'not a US SEC filer')
     client = DocumentClient(max_bytes=_DOCUMENT_TRANSPORT_MAX_BYTES, max_requests=3, max_seconds=45)
@@ -1255,7 +1255,7 @@ def get_filing_search_evidence(
     the source vintage previously supplied to the analysis.
     """
     cutoff = date.fromisoformat(as_of_date)
-    cik = cik_for(ticker)
+    cik = as_registered(cik_for(ticker), as_of_date)
     if cik is None:
         raise NoMarketDataError(ticker, ticker, "not a US SEC filer")
     if bounded_package is not None and (

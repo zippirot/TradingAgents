@@ -229,7 +229,7 @@ def _fetch_peer(ticker, state):
 
     try:
         scope, subject = _scope(state), _canonical_quote(state)
-        cik = sec_edgar.cik_for(ticker)
+        cik = sec_edgar.as_registered(sec_edgar.cik_for(ticker), scope["as_of"])
         if not cik:
             raise ValueError("Peer is not identified in the SEC issuer map")
         if cik == (state.get("issuer_identity") or {}).get("cik"):

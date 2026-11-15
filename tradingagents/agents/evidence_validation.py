@@ -547,7 +547,7 @@ def create_source_acquisition(selected_analysts):
             record["reason"] = "Non-stock asset; US-filer accounting checks do not apply"
         else:
             try:
-                mapped_cik = sec_edgar.cik_for(scope["ticker"])
+                mapped_cik = sec_edgar.as_registered(sec_edgar.cik_for(scope["ticker"]), scope["as_of"])
                 if mapped_cik is None:
                     record["status"] = "unavailable"
                     record["reason"] = (

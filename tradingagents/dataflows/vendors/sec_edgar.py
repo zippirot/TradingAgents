@@ -254,6 +254,53 @@ def cik_for(ticker: str) -> str | None:
     return None
 
 
+def registrant_links() -> list[dict]:
+    """The hand-kept table of companies that now file under a new registrant."""
+    table = Path(__file__).resolve().parent.parent / "registrant_links.json"
+    return json.loads(table.read_text(encoding="utf-8"))["links"]
+
+
+def _year_end_balances(cik: str, before: str) -> dict:
+    """Total assets and equity at each date, as this registrant filed them (latest filing wins)."""
+    facts = (_cached_json(_FACTS_URL.format(cik=cik), f"CIK{cik}.json").get("facts") or {}).get("us-gaap") or {}
+    out = {}
+    for tag in ("Assets", "StockholdersEquity"):
+        rows = [row for row in ((facts.get(tag) or {}).get("units") or {}).get("USD", [])
+                if isinstance(row, dict) and "start" not in row and str(row.get("end", "")) < before]
+        for row in sorted(rows, key=lambda row: str(row.get("filed", ""))):
+            out[(tag, row["end"])] = row.get("val")
+    return out
+
+
+def _link_for(cik: str | None, as_of_date: str) -> dict | None:
+    """The table row to use for this registrant on this date, once its filed proof holds; else None.
+
+    The proof: the new registrant's filings repeat the old one's latest annual balance date, and total assets and
+    equity at that date are the same figure under both. A missing or different figure refuses the link.
+    """
+    link = next((row for row in registrant_links() if row["successor"] == cik), None)
+    if link is None or not as_of_date or str(as_of_date) >= link["effective"]:
+        return None
+    try:
+        old = _year_end_balances(link["predecessor"], link["effective"])
+        new = _year_end_balances(link["successor"], link["effective"])
+    except (NoMarketDataError, VendorUnavailableError, KeyError, TypeError, ValueError):
+        return None
+    shared = {end for tag, end in old if tag == "Assets"} & {end for tag, end in new if tag == "Assets"}
+    if not shared:
+        return None
+    end = max(shared)
+    same = all(old.get((tag, end)) is not None and old.get((tag, end)) == new.get((tag, end))
+               for tag in ("Assets", "StockholdersEquity"))
+    return link if same else None
+
+
+def as_registered(cik: str | None, as_of_date: str) -> str | None:
+    """The registrant that was this company on the analysis date: the one it replaced, before the change."""
+    link = _link_for(cik, as_of_date)
+    return link["predecessor"] if link else cik
+
+
 def _span_index(fact: dict, spans: tuple[tuple[int, int], ...]) -> int | None:
     """Which of ``spans`` a duration fact covers (0 for an instant fact), or None."""
     if "start" not in fact:
@@ -391,7 +438,7 @@ def _display_value(value, unit: str) -> str:
 
 def _statement(kind: str, ticker: str, freq: str, as_of_date: str, title: str) -> str:
     as_of_date = as_of_date or datetime.now().strftime("%Y-%m-%d")
-    cik = cik_for(ticker)
+    cik = as_registered(cik_for(ticker), as_of_date)
     if cik is None:
         raise NoMarketDataError(ticker, ticker, "not a US SEC filer")
 
@@ -563,7 +610,9 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
             for kind, rows in statements.items()
         }
     cutoff = date.fromisoformat(as_of_date)
-    cik = cik_for(ticker)
+    listed = cik_for(ticker)
+    succession = _link_for(listed, as_of_date)
+    cik = succession["predecessor"] if succession else listed
     if cik is None:
         raise NoMarketDataError(ticker, ticker, "not a US SEC filer")
     data = _cached_json(_FACTS_URL.format(cik=cik), f"CIK{cik}.json")
@@ -762,6 +811,8 @@ def get_financial_evidence(ticker: str, as_of_date: str, *, peer_revenue_definit
         raise NoMarketDataError(ticker, ticker, f"no statement evidence filed by {as_of_date}")
     return add_period_calculations(EvidencePackage(cik=cik, as_of=cutoff, facts=tuple(records.values()), sources=tuple(sources.values()),
         warnings=("Companyfacts coverage excludes issuer-specific narrative and untagged disclosures; this is not a complete financial validation.",
+                  *((f"These figures were filed by the predecessor registrant (CIK {cik}); the ticker passed to a new "
+                     f"registrant (CIK {listed}) on {succession['effective']}: {succession['source']}.",) if succession else ()),
                   *peer_gaps)))
 
 
