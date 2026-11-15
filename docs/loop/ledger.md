@@ -794,3 +794,15 @@ Detail and every label in `docs/loop/two-loop-run.md`. Final code `79ae8a49`; su
 Start (`start2`, `start3`, app code = installed d0769ae5, test band 15) to end (`end2` at ad731c1a, `end3` at the final commit), 200 runs each side: rated 180 to 194; with a view 179 to 192; Underweight or Sell 137 to 50; Hold 30 to 131; the manager's view differs from code's reading 39 of 172 to 2 of 189; Fair views rated Underweight 57 to 8; direction right among views that took a side 43 of 91 (47%) to 25 of 50 (50%): 57% to 70% on set 2, 39% to 37% on set 3. No rating lost on either list.
 Follow-ups found by the confirming runs and fixed inside the run: Morgan Stanley's 10-Q in an older filing list; Chubb's case dated on a stale cash balance; a regression of A1 on Prologis (a filing for two registrants), fixed so such a filing is skipped and named.
 Left open: IBM's 1m balance residual (would loosen the balance-sheet check; the user's decision); Prologis 08-03; Exxon from July 2026; FedEx 05-01 with no view. Accuracy is unchanged within what these samples can show; the six-month re-read in February 2027 remains the test of it.
+
+### Installed db0ee20e (user: "Ok" to "install what's built, and stop the loop until February", 2026-11-15)
+Staging fast-forwarded d0769ae5 -> db0ee20e, CI green first run (43726619716). Launcher on `claude/installed-db0ee20e`; 33 focused tests pass there; CLI starts. Production stays 268ffcf3.
+The improvement loop is PAUSED until the six-month re-read (the 2026-05-01 runs reach 126 trading sessions in early February 2027). Reason, agreed with the user: three measurements show the view does not predict three-month results, and more coverage or consistency work will not change that.
+
+### Free test: does ranking companies by the app's valuation separate winners from losers? (saved runs only)
+Within each date, companies sorted by the app's return gap; cheapest third against dearest third; result against the market over 63 sessions.
+- Set 1 (`base`, `cycle1`): cheapest third ahead by 7.1 and 3.0 points; ahead on 4 of 4 and 3 of 4 dates.
+- Set 2 (six labels): ahead by 1.1, 5.5, 2.1, -0.2, 4.4, 4.0 points; ahead on 3 or 4 of 4 dates in five of six.
+- Set 3 (`start3`, `mid3`, `end3`): -0.3, 0.7, -0.8 points. Nothing.
+Rank correlation between gap and result: 0.03 to 0.17 on sets 1 and 2; about zero on set 3.
+Reading: a weak tilt on two lists, absent on the third. Not strong enough to act on, and the labels within a list are repeats of the same companies, so this is three observations, not eleven. To be re-read at six months with everything else.
