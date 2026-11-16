@@ -188,15 +188,8 @@ def _quarters(package):
                     and 60 <= (f.period_end - f.period_start).days + 1 <= 115}
     # Request the revenue quarter even when shares are missing. Its unavailable
     # reason must survive into the reference section instead of silently vanishing.
-    # The close at each fiscal year end with filed annual diluted EPS is what the price-to-earnings record
-    # needs; filings carry five such years where quarterly revenue reaches back about three.
-    year_ends = {f.period_end for f in package.facts if f.metric == "Diluted EPS"
-                 and f.period_start is not None and f.value is not None
-                 and 350 <= (f.period_end - f.period_start).days + 1 <= 380}
-    floor = package.as_of - timedelta(days=1830)
-    years = {day for day in year_ends if floor <= day <= package.as_of}
-    ends = sorted({day for day in revenue_ends if day >= floor} - years)
-    return [str(day) for day in sorted(years | set(ends[-max(0, 24 - len(years)):] if len(years) < 24 else set()))]
+    ends = {day for day in revenue_ends if day >= package.as_of - timedelta(days=1830)}
+    return [str(day) for day in sorted(ends)[-24:]]
 
 
 def _subject(state):
