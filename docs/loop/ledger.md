@@ -806,3 +806,36 @@ Within each date, companies sorted by the app's return gap; cheapest third again
 - Set 3 (`start3`, `mid3`, `end3`): -0.3, 0.7, -0.8 points. Nothing.
 Rank correlation between gap and result: 0.03 to 0.17 on sets 1 and 2; about zero on set 3.
 Reading: a weak tilt on two lists, absent on the third. Not strong enough to act on, and the labels within a list are repeats of the same companies, so this is three observations, not eleven. To be re-read at six months with everything else.
+
+## Loop restarted on a target that can be read in the report (user, 2026-11-15)
+Plan: `~/Claude/2026-11-15-tradingagents-valuation-footing-plan.md`, approved the same day ("Yea to everything"), with one change by the user: the weekly logbook run asks for approval before it starts. The pause until February still holds for changes aimed at accuracy; this work is judged by whether a named weakness is gone from the reports and whether identical runs agree more.
+
+### Part 1: weekly logbook (`229d6741`)
+`scripts/logbook.py run|skip|status`: this week's list (the three lists take turns by ISO week) as of the last weekday, every analyst, label `fwd`, the made-up portfolio. Entries in `~/.tradingagents/loop/logbook.jsonl`; a week with no entry reads as missed; nothing is back-filled. Read with `outcome_check.py report --label fwd`. `outcome_check.run` takes the analysts as an argument (default unchanged).
+Runs from the frozen copy `~/Worktrees/loop-runs` (detached at `229d6741`: app code identical to the installed `db0ee20e`). When a new version is installed, move that copy to the installed commit.
+Scheduled task `tradingagents-weekly-logbook`, Saturdays about 09:00 local, in the Claude desktop app: it ASKS first and runs only on a yes; on a no it records the week as skipped. The app must be open.
+First week started 2026-11-15 (as of 2026-11-13, list 2).
+
+### Part 2, step 1: free read of the 200 end-of-run reports (`end2`, `end3`) and 12 focused D1 scores
+What each earnings case rests on (194 runs, 581 cases):
+- The own price-to-earnings record never has more than 3 year ends (2 in 23 runs, none in 8). 45 of 50 companies hold five years of filed annual diluted EPS; the closes were only requested at dates that are also a filed revenue quarter.
+- 46 of 49 companies hold diluted EPS for months after the last fiscal year. None of it was set beside a forecast for a later year, and every base case forecasts a later year. "The latest close is N x filed earnings" used the last fiscal year, a median 6 months old (over 9 months in 13%).
+- Base multiple below today's multiple in 89% of base cases; below the lowest point of the record in 31%. Base forecast EPS a median 15% over the last filed year; over 30% in 25%.
+- No outside estimates on any past date.
+Lockheed Martin 2026-08-03 as the worked case: filed 2025 EPS 21.49 (a charge year), first half 2026 filed at 14.38 against 8.75; the last four filed quarters come to 27.12. The report said the close was 27.3 x filed earnings; on the last four quarters it is 21.6 x. The base forecast of 31.41 read as 46% growth; it is 16% over the last four quarters.
+Focused D1 (valuation and expected returns), one fresh evaluator per report, TAE-1.1-loop1, set 2 and set 3 at 2026-08-03: LMT 6.8, LLY 6.0, ORCL 6.4, AAPL 7.2, HD 7.0, KO 7.0, NVDA 6.4, MRK 6.4, WFC 6.9, AMZN 6.8, GE 6.3, DUK 6.6. Mean 6.65.
+Findings counted by me from the 12 records:
+- Case forecasts or multiples with no anchor (newest filed earnings, a longer record, peers or outside estimates): 12 of 12. Of these the stale or distorted starting year is named in 6 (AAPL, LMT, AMZN, GE, KO, MRK).
+- Equal one-third scenario weights with no stated reason: 12 of 12.
+- The price-alone return gap printed wrongly on the decision card: 10 of 12. REPRODUCED from saved figures: the sentence printed the gap that already includes the dividend (LMT -2.8) and called it the price alone (-5.0).
+- A return far from the required return called "close to" it: 6 of 12 (a code-written note from when the band was 3 points; at 15 it described gaps of 9 to 13 points).
+- Six-month horizon joined to a 2027 value only by discounting: 11 of 12. Funding outside every case: 9 of 12. Executive summary calls the adopted case "validated": 4 of 12.
+
+### Part 2, steps 2 and 3 built (bench, one commit after `229d6741`; suite 4,962, ruff clean)
+- `earnings_anchor.since_last_year`: the longest single-valued stretch of the same metric filed after the base year, the same months a year earlier, and the last four filed quarters (year + those months - the same months a year earlier). Stated only from single filed values; labelled as not adding exactly. Printed beside a case whose forecast is for a later year ("Filed since that year: ..."), and the forecast is set against it.
+- `calculate_earnings_history`: `today_trailing` and a summary sentence giving the close as a multiple of the last four filed quarters beside the last filed year. `multiple_reference` prints both.
+- `valuation_reference_flow._quarters`: asks for the close at each fiscal year end with filed annual diluted EPS inside five years, beside the revenue quarters, within the vendor bound of 24 dates.
+- The analyst is asked to measure its forecast and multiple from the newest filed months as well.
+- Two code-written sentences corrected (found by the evaluators, outside the plan's two steps, both wrong statements in the report): the price-alone gap now prints the price-alone figure; the Conditional Hold note states the distance from the required return and the band instead of "close to".
+- One existing expectation changed on purpose (`test_earnings_anchor.py`): a later-year forecast now carries the newer filed quarter.
+Not built, recorded: scenario weights (12 of 12), the horizon bridge, funding in the cases, "validated" in the executive summary.
