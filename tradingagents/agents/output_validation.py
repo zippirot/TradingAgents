@@ -67,9 +67,15 @@ def _conditional_note(card) -> str:
     basis = card.get('scenario_decision') if isinstance(card, dict) else None
     if not isinstance(basis, dict) or not basis.get('conditional_hold'):
         return ''
-    return ('**Rating note**: Conditional Hold. The scenarios\' return is close to the required return, so they do not '
-            'separate the stock from its price; the scenario card below gives the figures and the conditions that '
-            'would move the rating.\n\n')
+    from decimal import Decimal, InvalidOperation
+    try:
+        gap, band = Decimal(str(basis.get('return_gap_points'))), Decimal(str((basis.get('hold_band') or {}).get('points')))
+        where = (f"is {abs(gap):.1f} points {'below' if gap < 0 else 'above'} the required return, inside the "
+                 f"{band:.1f}-point band in which they are not taken to separate the stock from its price")
+    except (InvalidOperation, TypeError):
+        where = "does not separate the stock from its price"
+    return (f"**Rating note**: Conditional Hold. The scenarios' return {where}; the scenario card below gives the "
+            "figures and the conditions that would move the rating.\n\n")
 
 
 def _thesis_update(state):

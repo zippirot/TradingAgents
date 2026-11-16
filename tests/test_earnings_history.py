@@ -77,3 +77,24 @@ def test_a_split_after_the_latest_annual_report_or_too_few_years_states_nothing(
     one = _run(_package(YEARS[2:]), _prices(YEARS[2:]))
     assert one["status"] == "unavailable" and "Fewer than two" in one["reason"]
     assert _run(prices=[])["status"] == "unavailable"
+
+
+def test_todays_multiple_is_also_stated_on_the_last_four_filed_quarters():
+    # Six months of the next year are filed: 1.55 against 1.20 a year earlier, so the last four quarters are 3.08.
+    def eps(fact_id, start, end, value):
+        return FinancialFact(fact_id=fact_id, metric="Diluted EPS", value=value, unit="USD/shares", cik=CIK,
+                             period_start=start, period_end=end, as_of="2026-11-11", source_ids=("sec",), locator="f")
+    newer = (eps("h1-26", "2025-02-01", "2025-07-31", "1.20"), eps("h1-27", "2026-02-01", "2026-07-31", "1.55"))
+    result = _run(_package(extra=newer))
+    assert result["today_trailing"]["eps"] == "3.08" and result["today_trailing"]["through"] == "2026-07-31"
+    assert Decimal(result["today_trailing"]["multiple"]).quantize(Decimal("0.1")) == Decimal("40.8")   # 125.67 / 3.08
+    assert "40.8× the last four filed quarters" in result["summary"] and "46.0×" in result["summary"]
+    assert "today_trailing" not in _run() or _run()["today_trailing"] is None           # nothing newer: not stated
+
+
+def test_five_fiscal_year_ends_are_used_when_the_filings_and_prices_reach_that_far():
+    older = (("2021-02-01", "2022-01-31", "1.62", "47"), ("2022-02-01", "2023-01-31", "1.42", "48"), *YEARS)
+    result = _run(_package(older), _prices(older))
+    assert [row["year_end"] for row in result["rows"]] == [
+        "2022-01-31", "2023-01-31", "2024-01-31", "2025-01-31", "2026-01-31"]
+    assert "5 year ends" in result["summary"]

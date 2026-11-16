@@ -713,7 +713,9 @@ def render_today_basis(summary) -> list[str]:
         short = short_period(summary.get("weighted_value"), summary.get("close"), summary.get("session_date"),
                              next(iter(ends))) if len(ends) == 1 else None
         yearly = f"{Decimal(summary['weighted_annual_return']) * 100:+.1f}% a year"
-        tail = f"against a required {required:.2f}%, a gap of {Decimal(summary['return_gap_points']):+.1f} points."
+        # With a dividend, return_gap_points already includes it; this sentence states the price alone.
+        alone = summary.get("return_gap_before_dividend") if summary.get("dividend") else None
+        tail = f"against a required {required:.2f}%, a gap of {Decimal(alone or summary['return_gap_points']):+.1f} points."
         text += (f" Bought at the close, the weighted case returns {Decimal(short['period_return']) * 100:+.1f}% over the "
                  f"{short['days']} days to {next(iter(ends))}. The yearly figure, {yearly}, repeats that {short['days']}-day "
                  f"move for a full year and is not a forecast of one; it is set {tail}" if short else

@@ -40,7 +40,9 @@ def test_what_cannot_be_stated_is_left_out_not_estimated():
     # No filed quarter in the forecast period, and the forecast period does not contain the analysis date.
     later = {**REQUEST, "forecast": {"value": "24", "period_start": "2027-07-01", "period_end": "2028-06-30"}}
     anchor = earnings_anchor(later, FACTS, "2026-11-11", VENDOR)
-    assert len(anchor["lines"]) == 1 and "33.7% above the filed 17.95" in anchor["lines"][0] and anchor["vendor"] is None
+    assert "33.7% above the filed 17.95" in anchor["lines"][0] and anchor["vendor"] is None
+    # The quarter filed since the year is now set beside it (17.95 + 4.92 - 3.72 = 19.15); nothing else is added.
+    assert len(anchor["lines"]) == 2 and "Filed since that year: 4.92" in anchor["lines"][1] and "19.15" in anchor["lines"][1]
     # Two different filed values for the same quarter: the year-to-date line is not stated.
     twice = [*FACTS, _fact("q1-27b", "2026-07-01", "2026-09-30", "4.90")]
     assert not any("through 2026-09-30" in line for line in earnings_anchor(REQUEST, twice, "2026-11-11", VENDOR)["lines"])
@@ -84,3 +86,45 @@ def test_a_case_multiple_is_placed_against_the_companys_own_year_end_points():
     assert "above the highest" in multiple_reference({"method": "earnings_case", "multiple": "50"}, history)
     assert multiple_reference({"method": "earnings_case", "multiple": "36"}, {"status": "unavailable"}) is None
     assert multiple_reference({"method": "revenue_case", "multiple": "5"}, history) is None
+
+
+# Lockheed Martin as of 2026-08-03 (loop run end2): the last filed year, 2025, carried a large charge. Two
+# quarters of 2026 were already filed and the analyst's cases forecast 2027, so nothing newer than the
+# depressed year was set beside the forecast.
+LMT = [_fact("fy25", "2025-01-01", "2025-12-31", "21.49"), _fact("h1-25", "2025-01-01", "2025-06-29", "8.75"),
+       _fact("q1-26", "2026-01-01", "2026-03-29", "6.44"), _fact("h1-26", "2026-01-01", "2026-06-28", "14.38")]
+LMT_CASE = {"method": "earnings_case", "eps_fact_id": "fy25",
+            "forecast": {"value": "31.41", "period_start": "2027-01-01", "period_end": "2027-12-31"}}
+
+
+def test_months_filed_after_the_last_year_are_set_beside_a_forecast_for_a_later_year():
+    anchor = earnings_anchor(LMT_CASE, LMT, "2026-08-03", None)
+    text = " ".join(anchor["lines"])
+    assert "46.2% above the filed 21.49" in text
+    assert "Filed since that year: 14.38 for 2026-01-01 to 2026-06-28, 64.3% above the 8.75" in text
+    # 21.49 + 14.38 - 8.75 = 27.12 for the last four filed quarters; 31.41 is 15.8% above it.
+    assert "27.12" in text and "15.8% above" in text and "do not add exactly" in text
+    assert anchor["since_year"] == {"through": "2026-06-28", "filed": "14.38", "year_earlier": "8.75", "trailing": "27.12"}
+
+
+def test_newer_months_are_left_out_when_they_cannot_be_stated_from_one_filed_value():
+    from tradingagents.agents.earnings_anchor import since_last_year
+    assert since_last_year(LMT[:2], LMT[0]) is None                                   # nothing filed after the year
+    assert since_last_year([*LMT, _fact("h1-26b", "2026-01-01", "2026-06-28", "14.30")], LMT[0])["through"] == "2026-03-29"
+    alone = since_last_year([LMT[0], LMT[3]], LMT[0])                                 # no same months a year earlier
+    assert alone == {"start": "2026-01-01", "through": "2026-06-28", "filed": "14.38", "year_earlier": None, "trailing": None}
+    assert "27.12" not in " ".join(earnings_anchor(LMT_CASE, [LMT[0], LMT[3]], "2026-08-03", None)["lines"])
+    # A forecast for the year in progress keeps its own, fuller line and is not told twice.
+    current = {**LMT_CASE, "forecast": {"value": "29.00", "period_start": "2026-01-01", "period_end": "2026-12-31"}}
+    lines = earnings_anchor(current, LMT, "2026-08-03", None)["lines"]
+    assert any("Filed so far in the forecast period: 14.38" in line for line in lines)
+    assert not any(line.startswith("Filed since that year") for line in lines)
+
+
+def test_the_case_multiple_is_also_set_against_the_last_four_filed_quarters():
+    from tradingagents.agents.earnings_anchor import multiple_reference
+    history = {"status": "available", "rows": [{"multiple": "16.5"}, {"multiple": "21.8"}, {"multiple": "22.5"}],
+               "today": {"multiple": "27.3"}, "today_trailing": {"multiple": "21.6", "through": "2026-06-28"}}
+    text = multiple_reference({"method": "earnings_case", "multiple": "20"}, history)
+    assert "the latest close is 27.3× filed earnings" in text
+    assert "21.6× the last four filed quarters (through 2026-06-28)" in text

@@ -548,12 +548,26 @@ def calculate_earnings_history(package, prices, split_history, *, ticker: str, c
         today, close = None, None if current_close is None else Decimal(str(current_close))
         if close is not None and close.is_finite() and close > 0 and len(annual[latest]) == 1 and next(iter(annual[latest])) > 0:
             today = {"multiple": _number(close / next(iter(annual[latest]))), "eps_period_end": str(latest)}
+        trailing = None
+        if today is not None:
+            from tradingagents.agents.earnings_anchor import since_last_year
+            base = next(f for f in package.facts if f.metric == "Diluted EPS" and f.period_end == latest
+                        and f.value == next(iter(annual[latest])) and f.period_start is not None
+                        and 350 <= (f.period_end - f.period_start).days + 1 <= 380)
+            since = since_last_year([f for f in package.facts if f.value is not None and f.unit == base.unit], base)
+            if since and since["trailing"]:
+                trailing = {"multiple": _number(close / Decimal(since["trailing"])), "eps": since["trailing"],
+                            "through": since["through"]}
         listed = ", ".join(f"{Decimal(row['multiple']):.1f}× at {row['year_end']}" for row in rows)
         summary = (f"Own price-to-earnings history ({EARNINGS_HISTORY_BASIS}): {listed}"
                    + (f"; the latest close is {Decimal(today['multiple']):.1f}× the diluted EPS filed for the year to "
                       f"{today['eps_period_end']}" if today else "")
+                   + (f", and {Decimal(trailing['multiple']):.1f}× the last four filed quarters ({Decimal(trailing['eps']):.2f} "
+                      f"through {trailing['through']}: that year plus the months filed since, less the same months a year "
+                      "earlier; per-share figures do not add exactly)" if trailing else "")
                    + f". {len(rows)} year ends only: retrospective, not a point-in-time backtest, and not a range to rely on.")
         return {"status": "available", "reason": None, "basis": EARNINGS_HISTORY_BASIS, "rows": rows, "today": today,
+                "today_trailing": trailing,
                 "statistics": {"low": _number(min(multiples)), "high": _number(max(multiples)), "count": len(rows)},
                 "excluded": reasons, "summary": summary}
     except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
