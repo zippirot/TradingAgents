@@ -845,3 +845,33 @@ Week 2026-W46: 25 of 25 saved (list 2, dated 2026-11-13, every analyst). Ratings
 Fault in my set-up: dating the run on the Friday before made every run historical to the app, so all 25 had "Historical Yahoo expectations unavailable". Fixed in `b46f7333`: a logbook run is dated on the day it runs, and `lookback_outcomes.closes_from` starts at the last session on or before the run's date (unchanged for a trading day). Confirmed live: KO as of 2026-11-15 got 8 estimate rows with a retained snapshot, price session 2026-11-13.
 Week W46 is left as it is (no outside estimates); recommended to the user, their call whether to redo it.
 The frozen copy `~/Worktrees/loop-runs` is on the local branch `claude/logbook-runs` (`772c2b2f` = installed app code + the logbook scripts; no app change). On the next install, rebuild that branch from the installed commit plus the logbook scripts if they are not yet in it.
+
+### Valuation footing: measured against its pass rule (2026-11-15)
+Code under test `30f56b62`, run from `~/Worktrees/valuation-build-test`. All on 2026-08-03, 50 companies (lists 2 and 3), two identical passes a side. Before = installed `db0ee20e` (`end2,end3` against `fb2,fb3`); after = `va2,va3` against `vb2,vb3`.
+
+| | Before | After |
+|---|---|---|
+| Rated | 48 and 48 | 48 and 48 |
+| Views (Fair / Unattractive / Attractive / none) | 39/6/3/2 and 41/5/2/2 | 40/6/2/2 and 41/6/1/2 |
+| View flips between passes | 2 of 48 (NVDA, TGT) | 5 of 48 (AMD, AVGO, FDX, MRK, NVDA) |
+| Rating flips | 5 | 6 |
+| Return-gap movement, median / mean | 1.9 / 3.5 points | 2.4 / 4.0 points |
+| Moved over 5 / over 10 points | 8 / 4 of 47 | 11 / 3 of 47 |
+| Base EPS differs, median | 1.7% | 2.8% |
+| Base multiple differs, mean | 3.3% | 2.6% |
+
+Twelve focused D1 evaluations, same companies, fresh unprimed evaluators (LMT, LLY, ORCL, AAPL, HD, KO from `va2`; NVDA, MRK, WFC, AMZN, GE, DUK from `va3`): mean 6.65 to 6.98; ten up, two down (AAPL 7.2 to 6.8, AMZN 6.8 to 6.3). One evaluator per report, so a single score moves by a few tenths on its own.
+
+| Complaint | Before | After |
+|---|---|---|
+| Inputs (forecast or multiple) with no anchor | 12 | 10 (none in LMT, DUK) |
+| of which a stale or distorted starting year is named | 6 | 0 |
+| of which the multiple is called asserted or unjustified | not split | 5 (ORCL, HD, MRK, AMZN, GE) |
+| Price-alone gap misprinted | 10 | 0 |
+| "Close to the required return" for a large gap | 6 | 0 |
+| Equal one-third weights unjustified | 12 | 12 |
+| Horizon not bridged | 11 | 11 |
+| Funding outside the cases | 9 | 9 |
+
+Against the rule: (1) unsupported-multiple or stale-year reports fall by half: NOT MET on the broad count (12 to 10); met for the stale year alone (6 to 0). (2) valuation moves less and views flip no more often: NOT MET (2.4 against 1.9; 5 against 2). The difference is inside what 48 pairs can tell apart, but it is not an improvement. (3) no rating lost: met. (4) not pushed to Fair: met.
+Result: the footing change (trailing earnings, five-year record, analyst wording) does not pass and by the rule comes out. The two sentence corrections are separate defect fixes and their complaints are gone (10 to 0, 6 to 0). Nothing is installed; what to keep is the user's decision.
