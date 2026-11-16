@@ -4,10 +4,14 @@ import datetime
 from scripts import logbook, outcome_check
 
 
-def test_a_weekend_run_is_dated_on_the_last_weekday():
-    assert logbook.as_of(datetime.date(2026, 11, 14)) == "2026-11-13"       # Saturday
-    assert logbook.as_of(datetime.date(2026, 11, 15)) == "2026-11-13"       # Sunday
-    assert logbook.as_of(datetime.date(2026, 11, 18)) == "2026-11-18"       # a Wednesday is itself
+def test_a_run_is_dated_on_the_day_it_runs_and_measured_from_the_close_it_saw():
+    # Found on the first week: dated on the Friday before, the app treated every run as historical and gave it
+    # no outside estimates. A Saturday run is dated Saturday and its outcome starts at Friday's close.
+    from scripts.lookback_outcomes import from_last_session
+    assert logbook.as_of(datetime.date(2026, 11, 21)) == "2026-11-21"
+    days, closes = ["2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24"], [10.0, 11.0, 12.0, 13.0]
+    assert from_last_session(days, closes, "2026-11-21") == [11.0, 12.0, 13.0]
+    assert from_last_session(days, closes, "2026-11-23") == [12.0, 13.0]      # a trading day is itself, as before
 
 
 def test_the_three_lists_take_turns_week_by_week():

@@ -4,7 +4,7 @@
     PYTHONPATH=$PWD python scripts/logbook.py skip   --reason "usage needed this week"
     PYTHONPATH=$PWD python scripts/logbook.py status
 
-`run` analyses this week's list as of the last weekday with every analyst (market, social, news,
+`run` analyses this week's list as of the day it runs with every analyst (market, social, news,
 fundamentals), the code of the checkout this script is in, and the made-up standard portfolio. The three
 lists take turns, so each company is run every third week. Runs already saved are not repeated; when the
 ChatGPT plan's limit stops runs it waits and resumes, and never changes provider. Nothing is back-filled: a
@@ -28,8 +28,9 @@ SETS = (None, "2", "3")
 
 
 def as_of(today: datetime.date) -> str:
-    """The last weekday on or before today: a weekend run reads Friday's close."""
-    return (today - datetime.timedelta(days=max(0, today.weekday() - 4))).isoformat()
+    """The day it runs. A run dated in the past is historical to the app: it is given no outside estimates and
+    only dated news. On a weekend the app reads Friday's close, and the outcome is measured from that close."""
+    return today.isoformat()
 
 
 def week(day: str | datetime.date) -> str:

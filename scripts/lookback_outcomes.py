@@ -12,6 +12,7 @@ look-back runs use the market and fundamentals analysts only.
 from __future__ import annotations
 
 import argparse
+import datetime
 import glob
 import json
 import statistics
@@ -58,8 +59,15 @@ def change(closes: list[float], sessions: int) -> float | None:
 def closes_from(ticker: str, day: str) -> list[float]:
     import yfinance
 
-    frame = yfinance.Ticker(ticker).history(start=day, auto_adjust=True)
-    return [float(value) for value in frame["Close"].tolist()]
+    start = (datetime.date.fromisoformat(day) - datetime.timedelta(days=10)).isoformat()
+    frame = yfinance.Ticker(ticker).history(start=start, auto_adjust=True)
+    return from_last_session([stamp.date().isoformat() for stamp in frame.index], frame["Close"].tolist(), day)
+
+
+def from_last_session(days: list[str], closes: list[float], day: str) -> list[float]:
+    """Closes from the last session on or before ``day``: the close a run dated on a weekend or holiday saw."""
+    seen = [index for index, session in enumerate(days) if session <= day]
+    return [float(value) for value in closes[seen[-1]:]] if seen else [float(value) for value in closes]
 
 
 def outcomes(rows: list[dict], fetch=closes_from) -> list[dict]:
