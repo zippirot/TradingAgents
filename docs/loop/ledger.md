@@ -839,3 +839,9 @@ Findings counted by me from the 12 records:
 - Two code-written sentences corrected (found by the evaluators, outside the plan's two steps, both wrong statements in the report): the price-alone gap now prints the price-alone figure; the Conditional Hold note states the distance from the required return and the band instead of "close to".
 - One existing expectation changed on purpose (`test_earnings_anchor.py`): a later-year forecast now carries the newer filed quarter.
 Not built, recorded: scenario weights (12 of 12), the horizon bridge, funding in the cases, "validated" in the executive summary.
+
+### Logbook, first week and a correction (2026-11-15)
+Week 2026-W46: 25 of 25 saved (list 2, dated 2026-11-13, every analyst). Ratings Hold 15, Underweight 5, Overweight 4, REVIEW 1; views Fair 18, Unattractive 3, Attractive 2, none 2.
+Fault in my set-up: dating the run on the Friday before made every run historical to the app, so all 25 had "Historical Yahoo expectations unavailable". Fixed in `b46f7333`: a logbook run is dated on the day it runs, and `lookback_outcomes.closes_from` starts at the last session on or before the run's date (unchanged for a trading day). Confirmed live: KO as of 2026-11-15 got 8 estimate rows with a retained snapshot, price session 2026-11-13.
+Week W46 is left as it is (no outside estimates); recommended to the user, their call whether to redo it.
+The frozen copy `~/Worktrees/loop-runs` is on the local branch `claude/logbook-runs` (`772c2b2f` = installed app code + the logbook scripts; no app change). On the next install, rebuild that branch from the installed commit plus the logbook scripts if they are not yet in it.
