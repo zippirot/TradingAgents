@@ -53,11 +53,11 @@ def command(ticker: str, day: str, label: str, home: Path = HOME) -> list[str]:
             tag(label, day), "--skip-cost", "--state", str(home / f"oc-state-{label}.json")]
 
 
-def run(label: str, parallel: int, chosen: dict, home: Path = HOME) -> int:
+def run(label: str, parallel: int, chosen: dict, home: Path = HOME, analysts: str = "market,fundamentals") -> int:
     todo = plan(chosen, label, home)
     total = len(chosen["dates"]) * len(chosen["tickers"])
     print(f"{label}: {total - len(todo)} of {total} already saved; starting {len(todo)}, {parallel} at a time")
-    env = {**os.environ, "LOOP_ANALYSTS": "market,fundamentals", "PYTHONPATH": str(ROOT),
+    env = {**os.environ, "LOOP_ANALYSTS": analysts, "PYTHONPATH": str(ROOT),
            "LOOP_PORTFOLIO": str(ROOT / "docs" / "loop" / "portfolio.loop.json")}
 
     def one(item):
