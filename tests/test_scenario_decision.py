@@ -70,26 +70,29 @@ def _flagged_run():
     return {"rows": rows}
 
 
-def test_weights_given_to_cases_the_audit_flagged_are_kept_and_the_flags_are_printed():
+def test_cases_the_audit_flagged_are_kept_and_the_flags_are_printed():
     view = [_accept("base", 0.55), _accept("down", 0.30), _accept("up", 0.15)]
     summary = summarize(_state(view), _flagged_run())
     assert summary["status"] == "addressed" and summary["problems"] == []
     assert summary["range"] == {"low": "42.93", "high": "103.25"}
-    assert Decimal(summary["weighted_value"]).quantize(Decimal("0.01")) == Decimal("70.84")
-    # 70.84 is 9.5 percent under the 78.31 close: inside the 10 percent band, so no contrary-rating reason is owed.
+    # Since 2026-11-16 the valuation is the accepted base case (tests/test_view_from_base_case.py), not a weighted mix.
+    assert Decimal(summary["weighted_value"]).quantize(Decimal("0.01")) == Decimal("77.22")
+    # 77.22 is 1.4 percent under the 78.31 close: inside the 10 percent band, so no contrary-rating reason is owed.
     assert summary["direction"] == "near" and summary["consistency"] != "unexplained"
     text = "\n".join(render(summary))
     assert "flagged by accepted audit finding AF-1, AF-2" in text and "flagged by accepted audit finding AF-3" in text
     assert "opinion only" not in text and text.count("flagged by") == 2
 
 
-def test_a_flagged_case_the_manager_rejects_leaves_the_range_and_the_rest_must_still_sum_to_one():
+def test_a_flagged_case_the_manager_rejects_leaves_the_range_and_the_rest_are_averaged():
     view = [_reject("base"), _accept("down", 0.5), _accept("up", 0.5)]
     summary = summarize(_state(view), _flagged_run())
     assert summary["status"] == "addressed" and summary["range"] == {"low": "42.93", "high": "103.25"}
     assert [case["disposition"] for case in summary["cases"]] == ["rejected", "accepted", "accepted"]
+    # Weights are no longer asked for; ones given anyway are ignored and the two accepted cases count equally.
     short = summarize(_state([_reject("base"), _accept("down", 0.3), _accept("up", 0.15)]), _flagged_run())
-    assert short["status"] == "unaddressed" and "Accepted weights sum to 0.45" in short["problems"][0]
+    assert short["status"] == "addressed" and short["basis"] == "average"
+    assert short["weighted_value"] == summary["weighted_value"]
 
 
 def test_the_manager_is_told_a_finding_does_not_remove_a_case():
@@ -97,13 +100,13 @@ def test_the_manager_is_told_a_finding_does_not_remove_a_case():
     assert "does not remove the case" in text and text.count("case_id ") >= 3
 
 
-def test_accepted_cases_give_range_weighted_value_and_direction_from_replayed_prices():
+def test_accepted_cases_give_range_base_case_value_and_direction_from_replayed_prices():
     summary = summarize(_state([_accept("a", 0.6), _accept("b", 0.4)]), REPLAYED)
     assert summary["status"] == "addressed" and summary["problems"] == []
     assert summary["range"] == {"low": "52.75", "high": "74.45"}
-    assert Decimal(summary["weighted_value"]) == Decimal("65.77")
-    assert summary["direction"] == "below" and summary["consistency"] == "consistent"
-    assert abs(Decimal(summary["weighted_vs_close_percent"]) - Decimal("-16.01")) < Decimal("0.01")
+    assert Decimal(summary["weighted_value"]) == Decimal("74.45") and summary["basis"] == "base_case"
+    assert summary["direction"] == "near" and summary["consistency"] == "consistent"
+    assert abs(Decimal(summary["weighted_vs_close_percent"]) - Decimal("-4.93")) < Decimal("0.01")
     # A price stored in the manager's answer is never used.
     tampered = summarize(_state([_accept("a", 0.6, price="999"), _accept("b", 0.4)]), REPLAYED)
     assert tampered["weighted_value"] == summary["weighted_value"]
@@ -113,9 +116,6 @@ def test_accepted_cases_give_range_weighted_value_and_direction_from_replayed_pr
     (None, "scenario_view is missing"),
     ([], "scenario_view is missing"),
     ([_accept("a", 1)], "Case b (Case b) is not addressed."),
-    ([_accept("a", 0.5), _accept("b", 0.4)], "Accepted weights sum to 0.9; they must sum to 1."),
-    ([_accept("a", 0), _reject("b")], "accepted without a weight"),
-    ([_accept("a", True), _reject("b")], "accepted without a weight"),
     ([_accept("a", 1), _reject("b", "uncalibrated")], "rejected without naming the input rejected"),
     ([_accept("a", 1), {**_reject("b"), "reason": " "}], "has no reason"),
     ([_accept("a", 1), {**_reject("b"), "disposition": "maybe"}], "needs disposition accepted or rejected"),
@@ -132,16 +132,16 @@ def test_an_unusable_scenario_view_is_named(view, text):
 
 
 @pytest.mark.parametrize("rating,close,reason,direction,consistency", [
-    ("Underweight", "78.31", None, "below", "consistent"),
+    ("Underweight", "90", None, "below", "consistent"),
     ("Underweight", "50", None, "above", "unexplained"),
     ("Sell", "50", "Funding risk dominates.", "above", "explained"),
-    ("Buy", "78.31", None, "below", "unexplained"),
-    ("Overweight", "78.31", "Bounce expected.", "below", "explained"),
+    ("Buy", "90", None, "below", "unexplained"),
+    ("Overweight", "90", "Bounce expected.", "below", "explained"),
     ("Hold", "50", None, "above", "consistent"),
     ("Underweight", "70", None, "near", "consistent"),
     ("Buy", "70", None, "near", "consistent"),
 ])
-def test_rating_is_checked_against_the_weighted_value(rating, close, reason, direction, consistency):
+def test_rating_is_checked_against_the_base_case_value(rating, close, reason, direction, consistency):
     state = _state([_accept("a", 0.6), _accept("b", 0.4)], rating=rating, reason=reason)
     summary = summarize(state, _replayed(close))
     assert (summary["direction"], summary["consistency"]) == (direction, consistency)
@@ -153,7 +153,7 @@ def test_rating_is_checked_against_the_weighted_value(rating, close, reason, dir
 
 
 def test_threshold_is_ten_percent_inclusive():
-    for close, direction in (("59.79", "above"), ("59.80", "near"), ("73.07", "near"), ("73.08", "below")):
+    for close, direction in (("67.68", "above"), ("67.69", "near"), ("82.72", "near"), ("82.73", "below")):
         summary = summarize(_state([_accept("a", 0.6), _accept("b", 0.4)]), _replayed(close))
         assert summary["direction"] == direction, close
 
@@ -194,7 +194,7 @@ def test_a_decision_made_before_this_contract_is_not_judged():
 def test_no_percentage_or_rating_check_without_a_comparable_quote(replayed):
     state = _state([_accept("a", 0.6), _accept("b", 0.4)], rating="Buy")
     summary = summarize(state, replayed)
-    assert summary["range"] == {"low": "52.75", "high": "74.45"} and Decimal(summary["weighted_value"]) == Decimal("65.77")
+    assert summary["range"] == {"low": "52.75", "high": "74.45"} and Decimal(summary["weighted_value"]) == Decimal("74.45")
     assert summary["close"] is None and summary["direction"] is None and summary["consistency"] == "not_checked"
     assert "weighted_vs_close_percent" not in summary and retry_feedback(state, replayed) == ""
     text = "\n".join(render(summary))
@@ -225,10 +225,10 @@ def test_card_shows_each_case_reference_position():
 def test_card_lines_carry_every_label():
     summary = summarize(_state([_accept("a", 0.6), _accept("b", 0.4)]), REPLAYED)
     text = "\n".join(render(summary))
-    for label in ("not a price target", "subjective and uncalibrated", "not discounted", "funding partial",
-                  "accepted, weight 0.60", "base — Case a: 74.45 USD/shares", "downside — Case b",
-                  "weighted value 65.77 USD/shares, -16.0% against the 2026-11-09 close of 78.31",
-                  "Direction: below the close, using a 10 percent threshold"):
+    for label in ("not a price target", "read from the base case", "not discounted", "funding partial",
+                  "; accepted. Reason", "base — Case a: 74.45 USD/shares", "downside — Case b",
+                  "base-case value 74.45 USD/shares, -4.9% against the 2026-11-09 close of 78.31",
+                  "Direction: near the close, using a 10 percent threshold"):
         assert label in text, label
     assert render(None) == [] and render({"status": "not_applicable"}) == []
 
@@ -241,7 +241,7 @@ def test_manager_sees_each_case_with_its_funding_and_reference():
     assert "never a price target" in text
     # Without this standard the live manager rejected every case on limits common to all of them.
     assert "Reject a case only when you can state the value the rejected input should take" in text
-    assert "expressed through lower weights and the downside case, not by rejecting" in text
+    assert "is shown by the downside case, not by rejecting" in text
 
 
 # Wiring: the manager's call, the decision card and the operational score -------
@@ -375,7 +375,7 @@ def _card(monkeypatch, view, rating="Hold", reason=None):
 def test_decision_card_states_the_scenario_basis(monkeypatch):
     record, text, _ = _card(monkeypatch, [{"disposition": "accepted", "weight": 1, "reason": "Base."}])
     assert record["scenario_decision"]["status"] == "addressed" and record["basis"] == "conditional scenarios"
-    assert LABEL in text and "accepted, weight 1.00" in text and "Rating check:" in text
+    assert LABEL in text and "; accepted. Reason" in text and "Rating check:" in text
     assert "not a price target or a demonstrated expected return" in text
     # The strict price-target path is untouched.
     assert record["adopted_case"] is None and record["target"]["status"] == "unsupported"

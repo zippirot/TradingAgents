@@ -25,8 +25,10 @@ from tradingagents.agents.scenario_decision import (
 )
 from tradingagents.portfolio import PortfolioContext
 
-NEAR = [_accept("base", 0.40), _accept("down", 0.15), _accept("up", 0.45)]
-FAR = [_accept("base", 0.55), _accept("down", 0.30), _accept("up", 0.15)]
+# The valuation is the base case: at 90 it sits within 10% of the close and near the required return; at the
+# saved 77.22 it is well short of it.
+NEAR = FAR = [_accept("base", 1), _accept("down", 1), _accept("up", 1)]
+NEAR_BASE = "90"
 
 
 def _with(view, rating, reason=None, band=None):
@@ -36,8 +38,8 @@ def _with(view, rating, reason=None, band=None):
     return state
 
 
-def _gap(view):
-    return abs(Decimal(summarize(_with(view, "Hold"), _three())["return_gap_points"]))
+def _gap(base="77.22"):
+    return abs(Decimal(summarize(_with(FAR, "Hold"), _three(base))["return_gap_points"]))
 
 
 def test_the_band_is_three_points_unless_the_portfolio_file_sets_another():
@@ -50,8 +52,8 @@ def test_the_band_is_three_points_unless_the_portfolio_file_sets_another():
 
 
 def test_a_hold_inside_the_band_is_printed_as_a_conditional_hold():
-    band = _gap(NEAR) + 1                                            # a band this fixture's result sits inside
-    summary = summarize(_with(NEAR, "Hold", band=float(band)), _three())
+    band = _gap(NEAR_BASE) + 1                                            # a band this fixture's result sits inside
+    summary = summarize(_with(NEAR, "Hold", band=float(band)), _three(NEAR_BASE))
     assert summary["hold_band"]["near"] is True and summary["conditional_hold"] is True
     assert summary["consistency"] == "consistent"
     card = "\n".join(render(summary))
@@ -60,26 +62,26 @@ def test_a_hold_inside_the_band_is_printed_as_a_conditional_hold():
 
 
 def test_inside_the_band_another_rating_needs_a_reason_other_than_the_valuation_and_is_never_changed():
-    band = float(_gap(NEAR) + 1)
+    band = float(_gap(NEAR_BASE) + 1)
     for rating in ("Underweight", "Overweight"):
         state = _with(NEAR, rating, band=band)
-        summary = summarize(state, _three())
+        summary = summarize(state, _three(NEAR_BASE))
         assert summary["consistency"] == "unexplained" and summary["conditional_hold"] is False
-        feedback = retry_feedback(state, _three())
+        feedback = retry_feedback(state, _three(NEAR_BASE))
         assert "Conditional Hold" in feedback and "other than this valuation" in feedback
     reasoned = _with(NEAR, "Underweight", reason="A dilutive share sale is authorised and not in any case.", band=band)
-    summary = summarize(reasoned, _three())
+    summary = summarize(reasoned, _three(NEAR_BASE))
     assert summary["consistency"] == "explained" and reasoned["final_rating"] == "Underweight"
 
 
 def test_outside_the_band_nothing_changes():
-    band = float(max(_gap(FAR) - 1, Decimal("0.1")))                  # a band this result sits outside
+    band = float(max(_gap() - 1, Decimal("0.1")))                  # a band this result sits outside
     summary = summarize(_with(FAR, "Underweight", band=band), _three())
     assert summary["hold_band"]["near"] is False and summary["conditional_hold"] is False
     assert summary["consistency"] == "consistent"
     hold = summarize(_with(FAR, "Hold", band=band), _three())
     assert hold["conditional_hold"] is False and "Conditional Hold" not in "\n".join(render(hold))
-    plain = summarize({**_state(NEAR, rating="Hold"), "trade_date": "2026-11-10"}, _three())   # no required return
+    plain = summarize({**_state(NEAR, rating="Hold"), "trade_date": "2026-11-10"}, _three(NEAR_BASE))   # no required return
     assert plain.get("hold_band") is None and plain["conditional_hold"] is False
 
 

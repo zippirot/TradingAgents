@@ -150,20 +150,20 @@ def test_the_manager_is_shown_the_open_conditions_only_when_an_answer_can_be_use
 def test_the_reader_lines():
     lines = render(_assess([_event()]))
     assert lines[0].startswith("**Six-month view from dated events** (to 2027-05-10;")
-    assert "On today's weights that is 90.29, +12.9% against the close of 80.00." in lines[0]
+    assert "Counting the accepted cases equally that is 90.29, +12.9% against the close of 80.00." in lines[0]
     assert lines[1] == ("- Revenue >= 348000000 USD (expected by 2027-02-20; favourable if met): 105.33 (+31.7%) if "
                         "favourable, 75.24 (-6.0%) if adverse. Reason (unvalidated): Fourth-quarter revenue against "
                         "the guidance low.")
     # Run 6cf38ab1's reviewer read the block as a forecast: it is labelled as interpolation, and the mix
     # behind today's weights is kept out of the event lines.
-    assert "a mechanical interpolation of the Portfolio Manager's own case weights, not a forecast" in lines[0]
+    assert "a mechanical interpolation of the Portfolio Manager's own outcome weights, not a forecast" in lines[0]
     assert "not an estimate of how the market would react" in lines[0]
-    assert lines[-1].startswith("Weight mix behind today's weights (not a probability the manager stated): 50% toward")
+    assert lines[-1].startswith("Weight mix behind an equal count of the cases (not a probability the manager stated): 50% toward")
     assert not any("tell the events apart" in line for line in lines)
     second = {"condition_id": CONDITIONS[1]["condition_id"]}
     same = render(_assess([_event(), _event(**second)]))
     assert "the same outcome weights for more than one of these events" in same[-2]
-    assert same[-1].startswith("Weight mix behind today's weights (not a probability the manager stated): 50%, 50%")
+    assert same[-1].startswith("Weight mix behind an equal count of the cases (not a probability the manager stated): 50%, 50%")
     unusable = render(_assess(None))
     assert len(unusable) == 1 and "not stated" in unusable[0] and "event_view is missing" in unusable[0]
     assert render(None) == [] and render({"status": "not_applicable"}) == []
@@ -189,7 +189,8 @@ def _weights(base, down, up):
 
 def _answer(**changes):
     return {"condition_id": "condition-q4", "expected_date": "2027-02-20", "favourable_when": "met",
-            "favourable_weights": _weights(0.55, 0.15, 0.30), "adverse_weights": _weights(0.50, 0.45, 0.05),
+            # Counted equally the three cases hold a third each: halfway between these two sets.
+            "favourable_weights": _weights(0.33, 0.13, 0.54), "adverse_weights": _weights(0.34, 0.54, 0.12),
             "reason": "Q4 revenue against the guidance low.", **changes}
 
 
@@ -304,8 +305,8 @@ def test_the_manager_is_asked_in_its_existing_call_and_a_valid_answer_needs_one_
     assert record["event_contract"] == 1 and record["structured"]["event_view"][0]["condition_id"] == "condition-q4"
     summary = scenario_decision.summarize({**inputs, **result}, inputs["shared_valuation_scenarios"])
     assert summary["event_view"]["status"] == "addressed"
-    # 0.6 on the lower case sits halfway between 0.8 (adverse) and 0.4 (favourable).
-    assert Decimal(summary["event_view"]["events"][0]["implied_odds_percent"]).quantize(Decimal("0.1")) == Decimal("50.0")
+    # Counted equally the lower case holds 0.5: three quarters of the way from 0.8 (adverse) to 0.4 (favourable).
+    assert Decimal(summary["event_view"]["events"][0]["implied_odds_percent"]).quantize(Decimal("0.1")) == Decimal("75.0")
 
 
 def test_a_missing_or_inconsistent_event_view_gets_the_one_correction(monkeypatch):
@@ -390,7 +391,8 @@ def test_a_later_run_states_which_outcome_occurred_and_the_weights_committed_to(
                     f"would then hold {expected[1]}.")
     brief["events"]["weights_now"] = [{"role": "base", "name": "Base", "weight": "0.5"},
                                       {"role": "downside", "name": "Downside", "weight": "0.5"}]
-    assert any(line.endswith("This decision holds base 50%, downside 50%.") for line in render_brief(brief))
+    # This decision's weights are no longer printed: none are asked for (tests/test_view_from_base_case.py).
+    assert not any("This decision holds" in line for line in render_brief(brief))
 
 
 def test_unresolved_overdue_and_absent_events(tmp_path, monkeypatch):

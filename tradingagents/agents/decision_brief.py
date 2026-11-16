@@ -345,7 +345,7 @@ def render(brief, *, for_manager: bool = False, display=str) -> list[str]:
                 continue
             lines.append(f"- Dated event resolved {row['outcome']}: {display(row['event'])}. The earlier decision "
                          f"said it would then hold {weights(row['weights_then'])}."
-                         + (f" This decision holds {weights(events['weights_now'])}." if events.get("weights_now") else ""))
+                         )
         if not events["rows"]:
             lines.append(f"- Dated events: {events['tracked']} from the earlier decision, none resolved yet.")
     cases = brief.get("cases")
@@ -374,22 +374,7 @@ def render(brief, *, for_manager: bool = False, display=str) -> list[str]:
             where = "the earlier record" if row["side"] == "previous" else "this run"
             lines.append(f"- Not compared: case \"{display(row['scenario'])}\" in {where} is unusable "
                          f"({display(row['reason'])}).")
-    weights = brief.get("weights")
-    if weights and weights["status"] == "known":
-        then = _weights_text(weights["rows"], display)
-        if for_manager:
-            lines.append(
-                f"- Your case weights in that decision: {then}. Keep each weight unless a fact that is new since that "
-                "decision changes it; reading the same evidence differently is not a new fact. For each weight you "
-                "change, begin that case's reason with 'Changed since the last decision:' and name the new fact.")
-        elif weights.get("now") is not None:
-            lines.append(f"- Case weights: {then} then; {_weights_text(weights['now'], display)} now."
-                         + (" Weights changed and no new filing was retained between the two runs. Where no new fact "
-                            "is named for a change, the earlier weight remains the reference."
-                            if weights.get("changed") and filings and filings["status"] == "known"
-                            and not filings["rows"] else
-                            " Not matched case for case, so no change is stated." if weights.get("changed") is None
-                            else ""))
+    # Case weights are no longer asked for or printed: the valuation is read from the base case.
     for note in brief.get("sources") or ():
         lines.append("- Data: " + display(note))
     for row in brief["parts_unavailable"]:

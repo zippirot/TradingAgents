@@ -511,18 +511,17 @@ class RequiredHorizonPortfolioDecision(PortfolioDecision):
                 "case_id": {"type": "string"},
                 "version": {"type": "integer"},
                 "disposition": {"type": "string", "enum": ["accepted", "rejected"]},
-                "weight": {"anyOf": [{"type": "number"}, {"type": "null"}]},
                 "rejected_input": {"anyOf": [
                     {"type": "string", "enum": ["revenue_forecast", "multiple", "shares", "cash", "obligations", "funding"]},
                     {"type": "null"}]},
                 "reason": {"type": "string"},
-            }, "required": ["case_id", "version", "disposition", "weight", "rejected_input", "reason"],
+            }, "required": ["case_id", "version", "disposition", "rejected_input", "reason"],
                 "additionalProperties": False}},
             {"type": "null"},
         ],
     })] = Field(
         default=None,
-        description="When priced scenario cases are listed in the prompt: one entry per case with its exact case_id and version, disposition accepted or rejected, a short reason, a weight above 0 and at most 1 for an accepted case (accepted weights sum to 1; subjective, not measured probabilities) and, for a rejected case, the single input rejected in rejected_input. Null when no priced case is listed.",
+        description="When priced scenario cases are listed in the prompt: one entry per case with its exact case_id and version, disposition accepted or rejected, a short reason and, for a rejected case, the single input rejected in rejected_input. Null when no priced case is listed.",
     )
     stock_view: Literal["Attractive", "Fair", "Unattractive"] | None = Field(
         default=None,
@@ -531,10 +530,6 @@ class RequiredHorizonPortfolioDecision(PortfolioDecision):
     stock_view_reason: str | None = Field(
         default=None, max_length=1200,
         description="Only when your stock_view differs from code's reading of your accepted scenarios: the evidence outside those scenarios that supports it.",
-    )
-    weight_basis: str | None = Field(
-        default=None, max_length=1200,
-        description="When you accept two or more priced scenario cases: the evidence for giving each its weight rather than equal weights, case by case. Calling the weights subjective is not a basis.",
     )
     rating_basis_reason: str | None = Field(
         default=None, max_length=1200,

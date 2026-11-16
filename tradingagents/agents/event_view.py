@@ -189,11 +189,11 @@ def assess(accepted, conditions, view, analysis_date, horizon, close, rate, none
                 problems.append(
                     f"{name}: the three sets of weights disagree. The closest single mix of your outcome weights "
                     f"(about {odds * 100:.0f}% favourable) gives case weights "
-                    + ", ".join(f"{names[key]} {mixed[key]:.2f}" for key in current) + "; your scenario_view holds "
+                    + ", ".join(f"{names[key]} {mixed[key]:.2f}" for key in current) + "; counted equally, the accepted cases hold "
                     + ", ".join(f"{names[key]} {current[key]:.2f}" for key in current)
-                    + ". Today's weight on each case must equal one probability times its "
+                    + ". Each accepted case's equal share must equal one probability times its "
                     "favourable weight plus the rest times its adverse weight, within 0.05. Revise the outcome "
-                    "weights or the scenario_view weights.")
+                    "weights.")
                 continue
             events.append({
                 "condition_id": identity, "label": labels[identity], "expected_date": str(expected),
@@ -256,9 +256,9 @@ def render_for_manager(conditions, accepted_possible, horizon) -> str:
         "date and no later than the horizon date), favourable_when (met or not_met: which result of the condition "
         "is the favourable one for the stock), favourable_weights and adverse_weights (the case weights you would "
         "hold after each outcome: every accepted case once, 0 allowed, each set summing to 1), and a short reason. "
-        "Code prices each set at the horizon date and derives the odds your current weights imply: your "
-        "scenario_view weight on each case must equal one probability times its favourable weight plus the rest "
-        "times its adverse weight, within 0.05. Do not state a probability. If you expect none of the listed "
+        "Code prices each set at the horizon date and derives the odds implied when your accepted cases count "
+        "equally: each accepted case's equal share must equal one probability times its favourable weight plus the "
+        "rest times its adverse weight, within 0.05. Do not state a probability. If you expect none of the listed "
         "conditions to resolve by the horizon date, leave event_view null and say why in no_event_reason.")
     return "\n".join(lines)
 
@@ -281,9 +281,9 @@ def render(summary) -> list[str]:
     if not isinstance(summary, dict) or summary.get("status") != "addressed" or not summary.get("events"):
         return []
     lines = [f"**Six-month view from dated events** (to {summary['horizon_date']}; a mechanical interpolation of the "
-             "Portfolio Manager's own case weights, not a forecast of the price or of a six-month return): each "
+             "Portfolio Manager's own outcome weights, not a forecast of the price or of a six-month return): each "
              f"accepted case's period-end value is brought back to {summary['horizon_date']} at the required return. "
-             f"On today's weights that is {Decimal(summary['current_value']):.2f}, "
+             f"Counting the accepted cases equally that is {Decimal(summary['current_value']):.2f}, "
              f"{Decimal(summary['current_move_percent']):+.1f}% against the close of {Decimal(summary['close']):.2f}. "
              "The figures below restate the manager's weights under each outcome; they are not an estimate of how "
              "the market would react."]
@@ -300,7 +300,7 @@ def render(summary) -> list[str]:
     if repeated:
         lines.append("The manager gave the same outcome weights for more than one of these events, so those figures "
                      "are identical; they do not tell the events apart.")
-    lines.append("Weight mix behind today's weights (not a probability the manager stated): "
+    lines.append("Weight mix behind an equal count of the cases (not a probability the manager stated): "
                  + ", ".join(mixes) + " toward the favourable set, in the order above. It is the single mix of the two "
-                 "outcome weight sets that best reproduces today's weights (each case within 5 points).")
+                 "outcome weight sets that best reproduces an equal count (each case within 5 points).")
     return lines

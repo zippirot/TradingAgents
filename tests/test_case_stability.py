@@ -93,27 +93,27 @@ def test_a_change_of_assumption_with_no_new_filing_is_named(tmp_path, monkeypatc
 
 # 2. The rating check on the return gap ---------------------------------------------------------------
 
-# Three cases against a 78.30 close whose weighted value today is within 10% of it but beats the required return.
-NEAR = [_accept("base", 0.40), _accept("down", 0.05), _accept("up", 0.55)]
-# Also within 10% of the close, but short of the required return.
-SHORT = [_accept("base", 0.50), _accept("down", 0.10), _accept("up", 0.40)]
+# Three cases against a 78.30 close. The valuation is the base case: at 90 its value today is within 10% of the
+# close and beats the required return; at 82 it is also within 10% of the close, but short of the required return.
+NEAR = SHORT = [_accept("base", 1), _accept("down", 1), _accept("up", 1)]
+NEAR_BASE, SHORT_BASE = "90", "82"
 
 
 def test_a_bearish_rating_on_cases_that_beat_the_required_return_owes_a_reason():
     # About the return-gap rule alone: the Hold band (tests/test_conditional_hold.py) is set to zero here.
     off = {"portfolio_inputs": {"hold_band_points": 0}}
-    summary = _run(NEAR, **off)
+    summary = _run(NEAR, base=NEAR_BASE, **off)
     assert summary["direction"] == "near" and Decimal(summary["return_gap_points"]) > 0
     assert (summary["consistency"], summary["contrary_basis"]) == ("unexplained", "return_gap")
     state = {**_state(NEAR), "trade_date": "2026-11-10", "required_return": RETURN, **off}
-    feedback = scenario_decision.retry_feedback(state, _three())
+    feedback = scenario_decision.retry_feedback(state, _three(NEAR_BASE))
     assert "against a required 9.86%" in feedback and "rating_basis_reason, with figures" in feedback
     text = "\n".join(scenario_decision.render(summary))
     assert ("Rating check: the rating points against the accepted scenarios, which return more than the required "
             "return and no reason was given.") in text
     explained = scenario_decision.summarize(
         {**_state(NEAR, reason="Lease rent is outside every case."), "trade_date": "2026-11-10",
-         "required_return": RETURN, **off}, _three())
+         "required_return": RETURN, **off}, _three(NEAR_BASE))
     assert explained["consistency"] == "explained"
     assert "Lease rent is outside every case." in "\n".join(scenario_decision.render(explained))
 
@@ -123,23 +123,21 @@ def test_the_return_gap_test_does_not_touch_ratings_it_agrees_with_or_hold():
     off = {"portfolio_inputs": {"hold_band_points": 0}}
     for rating in ("Hold", "Overweight", "Buy"):
         state = {**_state(NEAR, rating=rating), "trade_date": "2026-11-10", "required_return": RETURN, **off}
-        assert scenario_decision.summarize(state, _three())["consistency"] == "consistent"
+        assert scenario_decision.summarize(state, _three(NEAR_BASE))["consistency"] == "consistent"
     # The mirror case: a bullish rating on cases that fall short of the required return.
     short = scenario_decision.summarize({**_state(SHORT, rating="Overweight"), "trade_date": "2026-11-10",
-                                         "required_return": RETURN, **off}, _three())
+                                         "required_return": RETURN, **off}, _three(SHORT_BASE))
     assert short["direction"] == "near" and Decimal(short["return_gap_points"]) < 0
     assert (short["consistency"], short["contrary_basis"]) == ("unexplained", "return_gap")
     assert "which return less than the required return" in "\n".join(scenario_decision.render(short))
-    assert _run(SHORT, **off)["consistency"] == "consistent"
+    assert _run(SHORT, base=SHORT_BASE, **off)["consistency"] == "consistent"
     # Without a required return there is no gap and the old 10 percent rule stands alone.
-    assert _run(SHORT, required=None)["contrary_basis"] is None
+    assert _run(SHORT, base=SHORT_BASE, required=None)["contrary_basis"] is None
     # NEAR undiscounted is more than 10% above the close, so the old rule, not the gap, is what fires.
-    assert _run(NEAR, required=None)["contrary_basis"] == "direction"
+    assert _run(NEAR, base=NEAR_BASE, required=None)["contrary_basis"] == "direction"
     # A direction contradiction keeps its own wording.
-    high = [_accept("base", 0.1), _accept("down", 0.1), _accept("up", 0.8)]
-    summary = _run(high, **off)
-    if summary["direction"] == "above":
-        assert summary["contrary_basis"] == "direction"
+    summary = _run(NEAR, base="120", **off)
+    assert summary["direction"] == "above" and summary["contrary_basis"] == "direction"
 
 
 # 3. What a flag means ----------------------------------------------------------------------------------

@@ -42,28 +42,29 @@ def test_yearly_return_from_the_close_to_a_period_end_value():
 def test_the_rating_check_moves_to_values_today_and_states_the_return_gap():
     summary = _run(WEIGHED)
     assert (summary["direction"], summary["direction_basis"], summary["consistency"]) == ("below", "value_today", "consistent")
-    assert _q(summary["weighted_value_today"]) == Decimal("63.64") and _q(summary["weighted_value"]) == Decimal("70.84")
-    assert _q(summary["weighted_today_vs_close_percent"], "0.1") == Decimal("-18.7")
-    # The weighted case earns about -8.4% a year against a required 9.86%.
-    assert _q(summary["weighted_annual_return"], "0.001") == Decimal("-0.084")
-    assert _q(summary["return_gap_points"], "0.1") == Decimal("-18.3")
+    # The figures are the base case's since 2026-11-16 (tests/test_view_from_base_case.py); the keys keep their names.
+    assert _q(summary["weighted_value_today"]) == Decimal("69.37") and _q(summary["weighted_value"]) == Decimal("77.22")
+    assert _q(summary["weighted_today_vs_close_percent"], "0.1") == Decimal("-11.4")
+    # The base case earns about -1.2% a year against a required 9.86%.
+    assert _q(summary["weighted_annual_return"], "0.001") == Decimal("-0.012")
+    assert _q(summary["return_gap_points"], "0.1") == Decimal("-11.1")
     text = "\n".join(render(summary))
     assert "On one time basis: accepted range today 38.57 USD/shares to 92.76 USD/shares" in text
-    assert "weighted value today 63.64 USD/shares, -18.7% against the close" in text
-    assert "returns -8.4% a year against a required 9.86%, a gap of -18.3 points" in text
+    assert "base-case value today 69.37 USD/shares, -11.4% against the close" in text
+    assert "returns -1.2% a year against a required 9.86%, a gap of -11.1 points" in text
     assert text.count("Direction:") == 1 and "Direction: below the close" in text
     assert "-40.9% a year from the close" in text and "+27.4% a year from the close" in text
 
 
 def test_a_value_between_the_two_bases_changes_what_a_bullish_rating_owes():
-    """70.84 at the period end is 'near' the 78.30 close; 63.64 today is 'below' it. A Buy now owes a reason."""
+    """77.22 at the period end is 'near' the 78.30 close; 69.37 today is 'below' it. A Buy now owes a reason."""
     state = {**_state(WEIGHED, rating="Buy"), "trade_date": "2026-11-10"}
     assert summarize(state, _three())["consistency"] == "consistent"            # no required return: period-end basis
     assert retry_feedback(state, _three()) == ""
     state["required_return"] = RETURN
     summary = summarize(state, _three())
     assert (summary["direction"], summary["consistency"]) == ("below", "unexplained")
-    assert "weighted value today below the completed close" in retry_feedback(state, _three())
+    assert "value today below the completed close" in retry_feedback(state, _three())
     explained = {**_state(WEIGHED, rating="Buy", reason="Capacity arrives early."), "trade_date": "2026-11-10",
                  "required_return": RETURN}
     assert summarize(explained, _three())["consistency"] == "explained"
@@ -74,20 +75,21 @@ def test_without_a_required_return_the_check_stays_on_period_end_values():
     assert (summary["direction"], summary["direction_basis"]) == ("near", "period_end")
     assert summary["weighted_value_today"] is None and summary["sturdiness"] is None
     text = "\n".join(render(summary))
-    assert "On one time basis" not in text and "If the weights are wrong" not in text
+    assert "On one time basis" not in text and "The average counts" not in text
     assert "Direction: near the close, using a 10 percent threshold." in text
     # The yearly return needs no required return, only the close and the two dates.
     assert "-1.2% a year from the close" in text
 
 
-def test_weight_sturdiness_states_the_equal_weight_value_and_the_break_even_weight():
-    summary = _run(WEIGHED)
+def test_sturdiness_is_stated_for_an_average_and_not_for_a_base_case():
+    assert _run(WEIGHED)["sturdiness"] is None            # read from the base case: nothing is mixed
+    summary = _run([_reject("base"), _accept("down", 0.30), _accept("up", 0.15)])
     check = summary["sturdiness"]
-    assert _q(check["equal_weight_value_today"]) == Decimal("66.90") and check["highest"]["case_id"] == "up"
-    # Others average (0.55*69.37 + 0.30*38.57) / 0.85 = 58.50; (78.30 - 58.50) / (92.76 - 58.50) = 0.578.
-    assert (check["break_even"], _q(check["break_even_weight"], "0.001")) == ("available", Decimal("0.578"))
+    assert _q(check["equal_weight_value_today"]) == Decimal("65.66") and check["highest"]["case_id"] == "up"
+    # The other accepted case is worth 38.57 today; (78.30 - 38.57) / (92.76 - 38.57) = 0.733.
+    assert (check["break_even"], _q(check["break_even_weight"], "0.001")) == ("available", Decimal("0.733"))
     text = "\n".join(render(summary))
-    assert "would need a weight of 58%, against the 15% given" in text
+    assert "would need to count for 73% of the average for it to equal the close" in text
     rows = [{"case_id": c, "name": c, "role": c, "weight": w, "value_today": v}
             for c, w, v in (("a", "0.5", "60"), ("b", "0.5", "70"))]
     assert sturdiness(rows, "78.30")["break_even"] == "unreachable"
@@ -152,10 +154,10 @@ def test_the_manager_sees_values_today_and_the_basis_of_the_check_only_when_a_re
     state = {"trade_date": "2026-11-10", "required_return": RETURN}
     valued = render_cases_for_manager(with_value_today(priced_cases(_three()), state), RETURN)
     assert "(69.37 USD/shares today)" in valued and "Required return 9.86% a year" in valued
-    assert "compares the weighted value today of your accepted cases with the completed close" in valued
+    assert "compares that value today with the completed close" in valued
     plain = render_cases_for_manager(with_value_today(priced_cases(_three()), {}), None)
     assert "today)" not in plain and "not discounted to today" in plain
-    assert "compares the weighted value of your accepted cases with the completed close" in plain
+    assert "compares that value with the completed close" in plain
 
 
 def test_a_rejected_case_gets_a_yearly_return_but_does_not_move_the_basis():
@@ -174,8 +176,7 @@ def test_yearly_returns_run_from_the_dated_close_not_the_analysis_date():
     base = next(case for case in summary["cases"] if case["case_id"] == "base")
     assert Decimal(base["annual_return"]) == annual_return("77.22", "78.30", "2026-11-06", "2027-12-31")
     assert Decimal(base["annual_return"]) != annual_return("77.22", "78.30", "2026-11-10", "2027-12-31")
-    weighted = sum(Decimal(w) * Decimal(p) for w, p in (("0.55", "77.22"), ("0.30", "42.93"), ("0.15", "103.25")))
-    assert Decimal(summary["weighted_annual_return"]) == annual_return(weighted, "78.30", "2026-11-06", "2027-12-31")
+    assert Decimal(summary["weighted_annual_return"]) == annual_return("77.22", "78.30", "2026-11-06", "2027-12-31")
     # Value today is still brought back to the analysis date.
     assert _q(base["value_today"]) == Decimal("69.37")
     rows["rows"][0]["comparison"]["price"]["session_date"] = None

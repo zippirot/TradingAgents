@@ -141,7 +141,7 @@ def view_problems(cases, view) -> list[str]:
         return []
     if not isinstance(view, list) or not view:
         return ["scenario_view is missing: every priced case needs an accepted or rejected entry."]
-    problems, seen, total = [], {}, Decimal(0)
+    problems, seen = [], {}
     for entry in view:
         if not isinstance(entry, dict):
             problems.append("scenario_view entries must be objects.")
@@ -157,7 +157,6 @@ def view_problems(cases, view) -> list[str]:
     for key in seen:
         if key not in known:
             problems.append(f"Case {key[0]} version {key[1]} is not a priced case in this run.")
-    accepted = 0
     for case in cases:
         entry = seen.get((case["case_id"], case["version"]))
         label = f"Case {case['case_id']} ({case['name']})"
@@ -167,19 +166,13 @@ def view_problems(cases, view) -> list[str]:
         if not _text(entry.get("reason")):
             problems.append(f"{label} has no reason.")
         if entry.get("disposition") == "accepted":
-            weight = _decimal(entry.get("weight"))
-            if weight is None or not 0 < weight <= 1:
-                problems.append(f"{label} is accepted without a weight above 0 and at most 1.")
-            else:
-                accepted, total = accepted + 1, total + weight
+            pass                                  # a weight given anyway is ignored: the valuation uses none
         elif entry.get("disposition") == "rejected":
             if entry.get("rejected_input") not in REJECTABLE_INPUTS:
                 problems.append(f"{label} is rejected without naming the input rejected: one of "
                                 + ", ".join(REJECTABLE_INPUTS) + ".")
         else:
             problems.append(f"{label} needs disposition accepted or rejected.")
-    if accepted and abs(total - 1) > Decimal("0.001"):
-        problems.append(f"Accepted weights sum to {total.normalize()}; they must sum to 1.")
     return problems
 
 
@@ -191,7 +184,6 @@ def _direction(value, close):
     return "near"
 
 
-UNEQUAL_SPREAD = Decimal("0.10")
 # Points of yearly return either side of the required return inside which the accepted scenarios do not separate
 # the stock from its price. The caller's portfolio file can set its own figure.
 DEFAULT_HOLD_BAND = Decimal(3)
@@ -288,11 +280,16 @@ def summarize(state, replayed) -> dict:
         row = {**case, "disposition": entry["disposition"], "reason": _text(entry.get("reason")),
                "weight": None, "rejected_input": None}
         if entry["disposition"] == "accepted":
-            row["weight"] = str(_decimal(entry["weight"]))
             accepted.append(row)
         else:
             row["rejected_input"] = entry["rejected_input"]
         rows.append(row)
+    # No weights are asked for. The valuation is read from the accepted base case; with none, from the plain
+    # average of the accepted cases. Each accepted row carries an equal weight for the records built on it.
+    for row in accepted:
+        row["weight"] = str(Decimal(1) / len(accepted))
+    bases = [row for row in accepted if row.get("role") == "base"]
+    central = [{**bases[0], "weight": "1"}] if len(bases) == 1 else accepted
     # Arithmetic on each case's own assumptions against one validated close. Rejecting a case removes it from
     # the accepted aggregate, never from this. The close is the one the accepted cases share; with nothing
     # accepted, the one every quoted case shares. Cases validated against different closes get no figure.
@@ -319,7 +316,9 @@ def summarize(state, replayed) -> dict:
                "rating_basis_reason": _text(structured.get("rating_basis_reason"), 1200),
                "required_return": state.get("required_return") if isinstance(state.get("required_return"), dict) else None,
                "sizing_rule": None, "direction_basis": None, "weighted_value_today": None, "sturdiness": None,
-               "weight_basis": _text(structured.get("weight_basis"), 1200) or None, "weights_decide": False,
+               # "weighted_*" keep their names for saved records: the base case, or the plain average ("basis").
+               "basis": "base_case" if len(central) == 1 and central is not accepted else "average",
+               "case_readings": None, "weight_basis": None, "weights_decide": False,
                "weights_unequal": False, "hold_band": None, "conditional_hold": False,
                "stock_view": structured.get("stock_view") if structured.get("stock_view") in _VIEW_SIDE else None,
                "stock_view_reason": _text(structured.get("stock_view_reason"), 1200) or None,
@@ -327,9 +326,6 @@ def summarize(state, replayed) -> dict:
                "not_established": _not_established(state)}
     if not accepted:
         return summary
-    # More than ten points between the largest and smallest accepted weight is a departure from equal weights.
-    given_weights = [Decimal(row["weight"]) for row in accepted]
-    summary["weights_unequal"] = len(given_weights) > 1 and max(given_weights) - min(given_weights) > UNEQUAL_SPREAD
     # Only the close each accepted case was validated against on replay is comparable; the raw
     # price observation is never read here, so a quote in another currency cannot be compared.
     quotes = [row["quote"] for row in accepted]
@@ -338,8 +334,8 @@ def summarize(state, replayed) -> dict:
     with localcontext() as ctx:
         ctx.prec = 40
         values = [Decimal(row["price"]) for row in accepted]
-        weighted = sum(Decimal(row["weight"]) * Decimal(row["price"]) for row in accepted) / sum(
-            Decimal(row["weight"]) for row in accepted)
+        weighted = sum(Decimal(row["weight"]) * Decimal(row["price"]) for row in central) / sum(
+            Decimal(row["weight"]) for row in central)
         summary.update(range={"low": str(min(values)), "high": str(max(values))}, weighted_value=str(weighted),
                        unit=accepted[0]["unit"])
         if close is None or close <= 0:
@@ -355,13 +351,15 @@ def summarize(state, replayed) -> dict:
         # a value at a later date and today's price are otherwise not comparable.
         # The weighted yearly return is earned from the dated close, which can be older than the analysis date.
         today = today_basis(accepted, close, rate_from_state(state), price.get("session_date"))
+        if today is not None and central is not accepted:
+            # The range stays every accepted case; the value and the return are the base case's.
+            centre = today_basis(central, close, rate_from_state(state), price.get("session_date"))
+            today = {**centre, "range_today": today["range_today"],
+                     "range_today_vs_close_percent": today["range_today_vs_close_percent"]}
         if today is not None:
             summary.update(today, direction=_direction(Decimal(today["weighted_value_today"]), close),
-                           direction_basis="value_today", sturdiness=sturdiness(accepted, close))
-            # Equal weights on the other side of the close: the weights, not the cases, decide the comparison.
-            equal = _decimal((summary["sturdiness"] or {}).get("equal_weight_vs_close_percent"))
-            given = _decimal(today["weighted_today_vs_close_percent"])
-            summary["weights_decide"] = bool(equal and given and (equal > 0) != (given > 0))
+                           direction_basis="value_today",
+                           sturdiness=sturdiness(accepted, close) if central is accepted else None)
     # A holder also receives the dividend; the gap against the required return is judged with it.
     evidence = state.get("financial_evidence") if isinstance(state.get("financial_evidence"), dict) else {}
     paid = dividend_yield(evidence.get("facts"), close) if summary.get("return_gap_points") is not None else None
@@ -388,6 +386,14 @@ def summarize(state, replayed) -> dict:
             contrary, summary["contrary_basis"] = True, "near_required"
         summary["conditional_hold"] = near and rating == "Hold"
         summary["valuation_reading"] = valuation_reading(gap, points)
+        # What each other accepted case alone would read, on the same required return, dividend and band.
+        rate, extra = _decimal(rate_from_state(state)), Decimal(paid["yield_percent"]) if paid else Decimal(0)
+        if summary["basis"] == "base_case" and rate is not None:
+            summary["case_readings"] = [
+                {"role": row["role"], "name": row["name"],
+                 "gap_points": str((Decimal(row["annual_return"]) - rate) * 100 + extra),
+                 "reading": valuation_reading((Decimal(row["annual_return"]) - rate) * 100 + extra, points)}
+                for row in accepted if row.get("role") != "base" and row.get("annual_return") is not None]
     # With a stated stock view the two questions are checked separately. The view is set against code's reading of
     # the scenarios; the rating, now the position action, is set against the view. Either may differ with a reason.
     view = summary["stock_view"]
@@ -453,7 +459,7 @@ def retry_feedback(state, replayed) -> str:
             "the rating still stands (naming any other basis you mean), or revise the rating or the scenario_view.")
     elif summary.get("consistency") == "unexplained" and summary.get("contrary_basis") == "return_gap":
         parts.append(
-            "Your rating points against your own accepted scenarios: bought at the close, their weighted value "
+            "Your rating points against your own accepted scenarios: bought at the close, their valuation "
             f"returns {_return_figures(summary)}, a gap of "
             f"{Decimal(summary['return_gap_points']):+.1f} points. Resubmit the complete decision and either state "
             "in rating_basis_reason, with figures, why the rating still stands, or revise the rating or the "
@@ -490,7 +496,7 @@ def retry_feedback(state, replayed) -> str:
             "conditions. Resubmit the complete decision: either rate Hold, or keep your rating and state in "
             "rating_basis_reason the reason, other than this valuation, that supports it.")
     elif summary.get("consistency") == "unexplained":
-        basis = "weighted value today" if summary.get("direction_basis") == "value_today" else "weighted value"
+        basis = "value today" if summary.get("direction_basis") == "value_today" else "value"
         parts.append(f"Your rating points against your own accepted scenarios ({basis} {summary['direction']} the "
                      "completed close by more than 10 percent). Resubmit the complete decision and either state why in "
                      "rating_basis_reason or revise the rating or the scenario_view.")
@@ -501,17 +507,6 @@ def retry_feedback(state, replayed) -> str:
             f"{summary['valuation_reading']} (they return {_return_figures(summary)}). Resubmit the complete decision: "
             "either state in stock_view_reason the evidence outside those scenarios that supports your view, or "
             "set the view the scenarios support.")
-    if summary.get("weights_unequal") and not summary.get("weights_decide") and not summary.get("weight_basis"):
-        parts.append(
-            "Your weights depart from equal weights and you gave no basis for them. Resubmit the complete decision: "
-            "either weight the accepted cases equally, or keep your weights and state in weight_basis, case by case, "
-            "the evidence specific to this company that moves each weight away from equal.")
-    if summary.get("weights_decide") and not summary.get("weight_basis"):
-        parts.append(
-            "Your weights decide the comparison with the close: with them the accepted cases are worth "
-            f"{Decimal(summary['weighted_today_vs_close_percent']):+.1f}% against the close today, with equal weights "
-            f"{Decimal(summary['sturdiness']['equal_weight_vs_close_percent']):+.1f}%. Resubmit the complete decision "
-            "with weight_basis: the evidence, case by case, for weighting them this way rather than equally.")
     # The size test is printed by code and never sent back: asked to answer it, the manager changed the rating
     # to fit the caller's loss budget (three MSFT runs, 2026-11-12). The rating is the view of the stock.
     parts.append(event_feedback(summary.get("event_view")))
@@ -546,17 +541,18 @@ def render_cases_for_manager(cases, required=None, band=None) -> str:
                      .replace("  ", " ").rstrip())
     lines.append(
         "Supply scenario_view with one entry per case above: case_id, version, disposition (accepted or rejected), "
-        "reason, and for accepted cases a weight above 0 and at most 1; accepted weights must sum to 1 and are your "
-        "subjective weights, not measured probabilities. To reject a case name the single input you reject in "
+        "reason. Do not give weights: the valuation is read from the base case when you accept it, with the other "
+        "accepted cases shown as the range, and from the plain average of the accepted cases when you accept no "
+        "base case. To reject a case name the single input you reject in "
         "rejected_input: one of " + ", ".join(REJECTABLE_INPUTS) + ". The funding status and reference position "
         "printed above are computed; do not call a case unassessed or uncalibrated unless they say so. A limit that "
-        "applies equally to every case, or an uncertainty you cannot size, is expressed through lower weights and the "
+        "applies equally to every case, or an uncertainty you cannot size, is shown by the "
         "downside case, not by rejecting. Reject a case only when you can state the value the rejected input should "
         "take and that value changes the case materially; say that value in the reason. Accepting an audit finding that "
         "names a case does not remove the case: it stays in this list, is shown flagged, and still needs your entry. Code then "
-        + ("compares the weighted value today of your accepted cases with the completed close, so a later value and "
+        + ("compares that value today with the completed close, so a later value and "
            "today's price are on one time basis. If your rating points the " if valued else
-           "compares the weighted value of your accepted cases with the completed close. If your rating points the ")
+           "compares that value with the completed close. If your rating points the ")
         + "other way by more than 10 percent, state why in rating_basis_reason."
         + " Give two separate answers. stock_view is your view of the stock alone, as if none were held: Attractive, "
           "Fair or Unattractive against the required return; code prints its reading of your scenarios beside it, and a "
@@ -567,11 +563,7 @@ def render_cases_for_manager(cases, required=None, band=None) -> str:
           "at its standard weight is a Hold; a trim or an addition there needs a named portfolio reason. So is a "
           "Fair stock that is not held: there is nothing to trim and Hold opens no position, so a rating below "
           "Hold there needs a named portfolio reason too."
-        + " Start from equal weights across the cases you accept. Move a weight away from equal only for evidence "
-          "specific to this company, and state in weight_basis, case by case, what that evidence is and how far it "
-          "moves the weight. A general sense that the downside matters more, or that the base case is the central "
-          "one, is not evidence. Code prints what equal weights would give."
-        + (" The same applies inside 10 percent when the weighted value returns more than the required return and "
+        + (" The same applies inside 10 percent when that value returns more than the required return and "
            "your rating is Underweight or Sell, or less than it and your rating is Overweight or Buy: give the "
            "reason with figures." if valued else "")
         + " This is a labelled conditional range, never a price target.")
@@ -592,12 +584,14 @@ def render(summary) -> list[str]:
         return [f"**{LABEL}**: decision basis is opinion only; the Portfolio Manager did not address the priced cases. "
                 + " ".join(summary["problems"][:4])]
     valued = any(case.get("value_today") for case in summary["cases"])
-    lines = [f"**{LABEL}**: the Portfolio Manager's stance on each priced case. Weights are subjective and "
-             "uncalibrated; values are at each case's period end"
+    lines = [f"**{LABEL}**: the Portfolio Manager's stance on each priced case. "
+             + ("The valuation is read from the base case; the other accepted cases are shown as the range" if summary.get("basis") == "base_case" else
+                "No base case is accepted, so the valuation is the plain average of the accepted cases")
+             + ". Values are at each case's period end"
              + ("; each value today is that value brought back at the required return stated below, and the "
                 "rating check uses values today." if valued else " and are not discounted.")]
     for case in summary["cases"]:
-        stance = (f"accepted, weight {Decimal(case['weight']):.2f}" if case["disposition"] == "accepted"
+        stance = ("accepted" if case["disposition"] == "accepted"
                   else f"rejected on {case['rejected_input'].replace('_', ' ')}")
         position = ((f"multiple {BANDS[case['reference_band']]} of its own history on the same basis"
                      if case.get("reference_same_basis") else
@@ -621,7 +615,7 @@ def render(summary) -> list[str]:
         # A value today printed above is never left without the assumption behind it.
         return lines + render_return_parts(summary) + render_sizing_rule(summary)
     unit, span = summary["unit"], summary["range"]
-    text = (f"Accepted range {_money(span['low'], unit)} to {_money(span['high'], unit)}; weighted value "
+    text = (f"Accepted range {_money(span['low'], unit)} to {_money(span['high'], unit)}; {_central(summary)} "
             f"{_money(summary['weighted_value'], unit)}")
     if summary["close"] is None:
         lines.append(text + ". No comparable completed close is available, so no comparison with the price is made.")
@@ -688,14 +682,28 @@ def render(summary) -> list[str]:
                      "required return taken out, so its gap to the close is not a yearly return.")
     lines.extend(render_return_parts(summary))
     lines.extend(render_sturdiness(summary))
-    if summary.get("weight_basis"):
-        lines.append("Why these weights (the Portfolio Manager's statement, unvalidated): " + summary["weight_basis"])
-    elif summary.get("weights_decide"):
-        lines.append("The weights decide the comparison with the close (equal weights put the accepted cases on the "
-                     "other side of it) and no basis for them was stated.")
+    lines.extend(render_case_readings(summary))
     lines.extend(render_events(summary.get("event_view")))
     lines.extend(render_sizing_rule(summary))
     return lines
+
+
+def _central(summary) -> str:
+    """What the single valuation figure is: the base case, or the plain average when no base case is accepted."""
+    return "base-case value" if summary.get("basis") == "base_case" else "average of the accepted cases"
+
+
+def render_case_readings(summary) -> list[str]:
+    """What each other accepted case alone would read; the base case carries the view."""
+    rows = summary.get("case_readings")
+    if not rows:
+        return []
+    parts = [f"on the {row['role']} case alone {'the gap is ' if not index else ''}{Decimal(row['gap_points']):+.1f} "
+             f"points ({row['reading']})" for index, row in enumerate(rows)]
+    text = "; ".join(parts)
+    return ["If the base case is wrong: " + text[0].lower() + text[1:] + ". These are the same required return"
+            + (", dividend" if summary.get("dividend") else "") + " and band applied to one case at a time; "
+            "no likelihood is attached to any case."]
 
 
 def render_today_basis(summary) -> list[str]:
@@ -704,7 +712,7 @@ def render_today_basis(summary) -> list[str]:
         return []
     unit, span, percent = summary["unit"], summary["range_today"], summary["range_today_vs_close_percent"]
     text = (f"On one time basis: accepted range today {_money(span['low'], unit)} to {_money(span['high'], unit)}; "
-            f"weighted value today {_money(summary['weighted_value_today'], unit)}, "
+            f"{_central(summary)} today {_money(summary['weighted_value_today'], unit)}, "
             f"{Decimal(summary['weighted_today_vs_close_percent']):+.1f}% against the close (range "
             f"{Decimal(percent['low']):+.1f}% to {Decimal(percent['high']):+.1f}%).")
     if summary.get("weighted_annual_return") is not None:
@@ -716,10 +724,11 @@ def render_today_basis(summary) -> list[str]:
         # With a dividend, return_gap_points already includes it; this sentence states the price alone.
         alone = summary.get("return_gap_before_dividend") if summary.get("dividend") else None
         tail = f"against a required {required:.2f}%, a gap of {Decimal(alone or summary['return_gap_points']):+.1f} points."
-        text += (f" Bought at the close, the weighted case returns {Decimal(short['period_return']) * 100:+.1f}% over the "
+        case = "the base case returns" if summary.get("basis") == "base_case" else "the average case returns"
+        text += (f" Bought at the close, {case} {Decimal(short['period_return']) * 100:+.1f}% over the "
                  f"{short['days']} days to {next(iter(ends))}. The yearly figure, {yearly}, repeats that {short['days']}-day "
                  f"move for a full year and is not a forecast of one; it is set {tail}" if short else
-                 f" Bought at the close, the weighted case returns {yearly} {tail}")
+                 f" Bought at the close, {case} {yearly} {tail}")
     paid = summary.get("dividend")
     if paid:
         text += (f" Those figures are the price alone. Adding the dividend of {Decimal(paid['per_share']):f} a share filed "
@@ -795,18 +804,15 @@ def render_sturdiness(summary) -> list[str]:
     if not check:
         return []
     unit, top = summary["unit"], check["highest"]
-    text = (f"If the weights are wrong: with equal weights the value today is "
-            f"{_money(check['equal_weight_value_today'], unit)}, {Decimal(check['equal_weight_vs_close_percent']):+.1f}% "
-            "against the close.")
-    given = f"{Decimal(top['weight']) * 100:.0f}%"
+    text = (f"The average counts each accepted case equally: {_money(check['equal_weight_value_today'], unit)} today, "
+            f"{Decimal(check['equal_weight_vs_close_percent']):+.1f}% against the close.")
     if check["break_even"] == "available":
-        text += (f" The highest accepted case ({top['role']}) would need a weight of "
-                 f"{Decimal(check['break_even_weight']) * 100:.0f}%, against the {given} given, for the weighted value "
-                 "today to equal the close.")
+        text += (f" The highest accepted case ({top['role']}) would need to count for "
+                 f"{Decimal(check['break_even_weight']) * 100:.0f}% of the average for it to equal the close.")
     elif check["break_even"] == "unreachable":
-        text += " No accepted case is worth more than the close today, so no weighting reaches the close."
+        text += " No accepted case is worth more than the close today, so no mix of them reaches the close."
     else:
-        text += " The other accepted cases already average at or above the close today, whatever weight the highest gets."
+        text += " The other accepted cases already average at or above the close today, however much the highest counts."
     return [text]
 
 
