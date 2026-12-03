@@ -888,3 +888,20 @@ Weights plan, option A, approved (`~/Claude/2026-11-16-tradingagents-scenario-we
 - Report and manager wording follow; the two weight requests in `retry_feedback` are gone; the brief no longer prints or asks to keep weights.
 - Larger than the plan's "small": weights reached into 46 older tests and into the six-month event view. Those tests now set each scenario by the base-case price; `test_equal_weights_start.py` and `test_weight_basis.py` are removed with the rules they tested.
 - Open for the user: the six-month event view (asked only when an earlier decision left open dated conditions; not_applicable in 73 of 73 loop runs checked) still works on outcome weights, now mixed against an equal count of the cases. It does not yet read from the base case.
+
+### Weights change measured: did NOT pass; taken out (2026-12-02)
+Runs stalled 2026-11-16 to 11-20 (ChatGPT plan refused: "Subscription Sharing usage limit"; 18 of 100 saved) and were finished 2026-12-02 from `9368df42`. Labels `wa2,wa3` / `wb2,wb3` at 2026-08-03 against the saved before pair `end2,end3` / `fb2,fb3`. All 50 rated in each pass; 48 read from the base case, 2 with no view, as before.
+
+| Measure (two identical passes) | Before | After |
+|---|---|---|
+| View flips | 2 of 48 | 5 (TMUS, MRK, TGT, GE, NVDA) |
+| Rating flips | 5 | 8 |
+| Gap movement, median / mean | 1.9 / 3.5 | 1.8 / 3.4 |
+| Gap moves over 5 / over 10 points (of 47) | 8 / 4 | 13 / 1 |
+| Views differing before to after | | 2 of 50 (first pass), 3 of 50 (second) |
+| Ratings lost | | 0 |
+
+Twelve focused D1 scores (same companies): mean 6.89 (6.65 before the footing work). LMT 7.3, GE 7.2, HD/KO/DUK/WFC/MRK 7.0, ORCL/AMZN 6.8, AAPL 6.6, LLY/NVDA 6.5.
+Complaints: unargued equal weights 12 to 0. New "the return is one case with no likelihoods" in 11 of 12 (all but GE), High in AAPL, ORCL, AMZN, MRK. Horizon not bridged 10 of 12; funding outside the cases 9 of 12. Seen in 7 and not checked against before: the report says in one place the values are undiscounted and in another rates on discounted values.
+Against the rule: (1) weights complaint 6 or fewer: met (0); single-case complaint in no more than 3: NOT MET (11). (2) views flip no more often: NOT MET (5 against 2; the same 5 the footing change gave, so the before pair's 2 may be a low draw, but it is not an improvement); valuation moves no more: met. (3) no rating lost: met. (4) view shift under 6 of 94: met (5 of 100).
+Result: the complaint moved from "weights nobody argued for" to "one case, no likelihoods". By the rule the change comes out: reverted in `53115761` (suite 4,954 passed, ruff clean). App code equals installed `9ad3caa5`. Nothing installed.
