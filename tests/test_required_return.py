@@ -18,20 +18,19 @@ RETURN = {"schema_version": 1, "status": "available", "series": "DGS10", "source
           "premium": "0.05", "rate": "0.0986"}
 
 
-def _three(base="77.22"):
-    """Run d58117ef's three cases against its 78.30 close. The valuation is read from the base case, so a test
-    that needs another result names another base-case price."""
-    rows = [_row("base", base), _row("down", "42.93", role="downside"), _row("up", "103.25", role="upside")]
+def _three():
+    """Run d58117ef's three cases against its 78.30 close."""
+    rows = [_row("base", "77.22"), _row("down", "42.93", role="downside"), _row("up", "103.25", role="upside")]
     for row in rows:
         row["comparison"]["price"]["close"] = "78.30"
     return {"rows": rows}
 
 
-def _run(view, required=RETURN, base="77.22", **extra):
+def _run(view, required=RETURN, **extra):
     state = {**_state(view), "trade_date": "2026-11-10", **extra}
     if required is not None:
         state["required_return"] = required
-    return summarize(state, _three(base))
+    return summarize(state, _three())
 
 
 def test_a_retrieved_yield_plus_the_premium_is_the_required_return():
@@ -109,7 +108,7 @@ def test_the_saved_run_gets_values_today_and_a_sizing_rule_from_its_downside_cas
     assert "50.7% below the 2026-11-09 close" in text and "at most 2.0% of the portfolio" in text
     assert "not an allocation" in text
     # The period-end figures are still stated; the direction now comes from values today (Build 1).
-    assert Decimal(summary["weighted_value"]).quantize(Decimal("0.01")) == Decimal("77.22")      # the base case
+    assert Decimal(summary["weighted_value"]).quantize(Decimal("0.01")) == Decimal("70.84")
     assert (summary["direction"], summary["direction_basis"]) == ("below", "value_today")
 
 

@@ -13,9 +13,7 @@ from tradingagents.dataflows.vendors.yahoo import price_observation as prices
 from tradingagents.memory import thesis
 from tradingagents.report_summary import build_summary_input, generate_summary
 
-# The valuation is the base case: at 95 it clears the required return and sits within 10% of the close.
-UPSIDE_HEAVY = [_accept("base", 1), _accept("down", 1), _accept("up", 1)]
-CLEARS = "95"
+UPSIDE_HEAVY = [_accept("base", 0.25), _accept("down", 0.05), _accept("up", 0.7)]
 MISREAD = ("Weighted accepted scenario value today is 7.3% above the close, below the required return of ~9.88% "
            "annualized. The all-leases sensitivity sits below the close.")
 
@@ -26,10 +24,10 @@ def _bearish(reason):
 
 
 def test_a_reason_that_says_the_hurdle_is_missed_when_code_says_it_is_cleared_is_sent_back_once():
-    summary = summarize(_bearish(MISREAD), _three(CLEARS))
+    summary = summarize(_bearish(MISREAD), _three())
     assert float(summary["return_gap_points"]) > 0 and summary["consistency"] == "explained"
     assert summary["reason_conflict"] is True
-    feedback = retry_feedback(_bearish(MISREAD), _three(CLEARS))
+    feedback = retry_feedback(_bearish(MISREAD), _three())
     assert "Your rating_basis_reason says the accepted scenarios fall short of the required return" in feedback
     assert "a year against a required" in feedback and "Resubmit the complete decision" in feedback
     text = "\n".join(render(summary))
@@ -39,10 +37,10 @@ def test_a_reason_that_says_the_hurdle_is_missed_when_code_says_it_is_cleared_is
 def test_a_reason_that_starts_from_the_code_figure_stands_without_a_note():
     reason = ("The accepted cases clear the required return, but the full lease stack is not in them and the position "
               "is far above its standard weight.")
-    summary = summarize(_bearish(reason), _three(CLEARS))
+    summary = summarize(_bearish(reason), _three())
     assert summary["consistency"] == "explained" and summary["reason_conflict"] is False
     # The reason itself draws no correction; these weights decide the side of the close, which is asked separately.
-    assert "rating_basis_reason" not in retry_feedback(_bearish(reason), _three(CLEARS))
+    assert "rating_basis_reason" not in retry_feedback(_bearish(reason), _three())
     assert "Code note on that reason" not in "\n".join(render(summary))
 
 
