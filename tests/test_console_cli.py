@@ -225,7 +225,7 @@ def test_market_band_event_after_sources_are_acquired(monkeypatch):
     frame = pd.DataFrame({"Date": days, "Open": [10.0, 11.0, 12.0], "High": [11.0, 12.0, 13.0],
                           "Low": [9.0, 10.0, 11.0], "Close": [10.0, 11.0, 12.1], "Volume": [100, 200, 300]})
     asked = []
-    monkeypatch.setattr(web, "load_market", lambda ticker, date: asked.append((ticker, date)) or frame)
+    monkeypatch.setattr(web, "load_market", lambda ticker, date, cache_dir=None: asked.append((ticker, date)) or frame)
     session = web.WebSession({"ticker": "DOCN", "analysis_date": "2026-11-13"}, {}, None, ["market"])
     session.tracker = StageTracker(session.log, ["market"])
     session.on_task("Source Acquisition", "start")
@@ -251,6 +251,26 @@ def test_market_band_event_with_no_price_data_is_all_null(monkeypatch):
     session.on_task("Market Analyst", "start")   # a resumed run: sources already done
     events = _market_events(session)
     assert events and all(value is None for value in events[0].values())
+
+
+def test_session_reads_prices_from_the_runs_cache_dir_without_fetching(monkeypatch, tmp_path):
+    import tradingagents.dataflows.vendors.yahoo.ohlcv as ohlcv
+    from tests.test_console_market import _write_cache
+
+    def refuse(*a, **k):
+        raise AssertionError("the console tried to download or write prices")
+
+    for name in ("load_ohlcv", "yf_retry", "recorded_history", "replace_file"):
+        monkeypatch.setattr(ohlcv, name, refuse)
+    path = _write_cache(tmp_path, "2026-11-14T15:00:00+00:00")
+    before = (path.stat().st_mtime, path.read_bytes())
+    session = web.WebSession({"ticker": "DOCN", "analysis_date": "2026-11-13"},
+                             {"data_cache_dir": str(tmp_path)}, None, ["market"])
+    frame = session._market()
+    assert frame is not None and frame["Close"].iloc[-1] == 23.0
+    assert (path.stat().st_mtime, path.read_bytes()) == before
+    assert web.WebSession({"ticker": "DOCN", "analysis_date": "2026-11-13"},
+                          {"data_cache_dir": str(tmp_path / "none")}, None)._market() is None
 
 
 def _market_events(session, timeout=5.0):

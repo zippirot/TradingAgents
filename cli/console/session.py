@@ -113,8 +113,12 @@ class WebSession:
     def _post_market(self) -> None:
         """Append the market band (missing values null); never blocks or breaks the run."""
         with contextlib.suppress(Exception):
-            frame = load_market(self.selections["ticker"], str(self.selections["analysis_date"]))
-            self.log.append("market", market_band(frame))
+            self.log.append("market", market_band(self._market()))
+
+    def _market(self):
+        """The run's cached prices, read only (never downloaded or rewritten)."""
+        return load_market(self.selections["ticker"], str(self.selections["analysis_date"]),
+                           self.config.get("data_cache_dir"))
 
     def on_stream(self, messages, state):
         self.tracker.on_stream(messages, state)
@@ -125,7 +129,7 @@ class WebSession:
         self._stop_stats.set()
         report_dir = Path(report_dir)
         self.tracker.on_stats(self.stats_handler.get_stats())
-        market = load_market(self.selections["ticker"], str(self.selections["analysis_date"]))
+        market = self._market()
         data = build_console_data(final_state, report_dir, market)
         write_console_data(report_dir, data)
         decision_id = (final_state.get("publication_record") or {}).get("decision_id")

@@ -90,11 +90,74 @@ def test_empty_frame_gives_none_values():
     assert technicals(empty)["rsi14"] is None
 
 
-def test_load_market_returns_none_on_loader_error(monkeypatch):
+# --- load_market: a read-only view of the run's cache -------------------------
+
+def _write_cache(cache_dir, retrieved_at, days=("2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"),
+                 regular_end=None):
+    import json
+
+    from tradingagents.dataflows.vendors.yahoo.ohlcv import _SOURCE_COLUMN
+
+    meta = {"ticker": "DOCN", "retrieved_at": retrieved_at, "exchange_timezone": "America/New_York",
+            "currency": "USD", "regular_end": regular_end, "adjustment_basis": "split_adjusted_ohlc",
+            "actions_requested": True, "source_id": "yahoo-ohlcv-test"}
+    closes = [20.0 + i for i in range(len(days))]
+    df = pd.DataFrame({"Date": [d + " 00:00:00-05:00" for d in days], "Open": closes, "High": closes,
+                       "Low": closes, "Close": closes, "Volume": [100] * len(days),
+                       "Dividends": 0.0, "Stock Splits": 0.0, _SOURCE_COLUMN: json.dumps(meta)})
+    path = cache_dir / "DOCN-YFin-data.csv"
+    df.to_csv(path, index=False)
+    return path
+
+
+@pytest.fixture
+def no_download(monkeypatch):
+    """Any download or cache write fails the test."""
     import tradingagents.dataflows.vendors.yahoo.ohlcv as ohlcv
 
-    def boom(*a, **k):
-        raise RuntimeError("offline")
+    def refuse(*a, **k):
+        raise AssertionError("load_market tried to download or write the price cache")
 
-    monkeypatch.setattr(ohlcv, "load_ohlcv", boom)
-    assert market.load_market("AAPL", "2026-01-01") is None
+    for name in ("load_ohlcv", "yf_retry", "recorded_history", "replace_file"):
+        monkeypatch.setattr(ohlcv, name, refuse)
+
+
+def test_load_market_reads_a_stale_cache_without_fetching_or_writing(tmp_path, no_download):
+    import os
+    import time
+
+    from tradingagents.dataflows.vendors.yahoo.ohlcv import _cache_is_fresh
+
+    # Written two days ago: load_ohlcv would call it stale and download again.
+    path = _write_cache(tmp_path, "2026-11-14T15:00:00+00:00")
+    old = time.time() - 2 * 86400
+    os.utime(path, (old, old))
+    assert not _cache_is_fresh(path, pd.Timestamp("2026-11-13"), pd.Timestamp.today())
+    before = (path.stat().st_mtime, path.read_bytes())
+    got = market.load_market("DOCN", "2026-11-13", str(tmp_path))
+    assert (path.stat().st_mtime, path.read_bytes()) == before
+    assert got is not None
+    assert got["Date"].dt.strftime("%Y-%m-%d").tolist() == ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]
+    assert "Stock Splits" not in got.columns and "Dividends" not in got.columns
+    assert market_band(got)["close"] == 23.0
+
+
+def test_load_market_keeps_rows_up_to_the_analysis_date(tmp_path, no_download):
+    _write_cache(tmp_path, "2026-11-14T15:00:00+00:00")
+    got = market.load_market("DOCN", "2026-11-11", str(tmp_path))
+    assert got["Date"].max().strftime("%Y-%m-%d") == "2026-11-11"
+
+
+def test_load_market_drops_a_session_still_open_when_the_run_downloaded(tmp_path, no_download):
+    # Retrieved at 11:00 New York on the 13th, before that session's close.
+    _write_cache(tmp_path, "2026-11-13T16:00:00+00:00", regular_end="2026-11-13T21:00:00+00:00")
+    got = market.load_market("DOCN", "2026-11-13", str(tmp_path))
+    assert got["Date"].max().strftime("%Y-%m-%d") == "2026-11-12"
+
+
+def test_load_market_is_none_without_a_usable_cache(tmp_path, no_download):
+    assert market.load_market("DOCN", "2026-11-13", str(tmp_path)) is None   # no file
+    (tmp_path / "DOCN-YFin-data.csv").write_text("not,a\nprice,file\n", encoding="utf-8")
+    assert market.load_market("DOCN", "2026-11-13", str(tmp_path)) is None   # no Close column
+    assert market.load_market("../x", "2026-11-13", str(tmp_path)) is None   # unsafe ticker
+    assert list(tmp_path.iterdir()) == [tmp_path / "DOCN-YFin-data.csv"]    # nothing written

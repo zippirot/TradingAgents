@@ -119,11 +119,49 @@ def technicals(df: pd.DataFrame) -> dict:
     return result
 
 
-def load_market(ticker: str, as_of: str):
-    """Cached price frame for the run, or None on any loader error."""
-    try:
-        from tradingagents.dataflows.vendors.yahoo.ohlcv import load_ohlcv
+def load_market(ticker: str, as_of: str, cache_dir: str | None = None):
+    """The run's cached price frame, read only; None when there is no usable cache.
 
-        return load_ohlcv(ticker, as_of)
+    Reads the per-symbol file the run's price loader wrote (same path and date
+    handling as ``load_ohlcv``) and keeps completed sessions up to ``as_of``.
+    It never downloads and never writes the cache, so the console shows the
+    prices the run used and cannot change them.
+    """
+    try:
+        import json
+        import os
+
+        from tradingagents.dataflows.symbols import normalize_symbol, safe_ticker_component
+        from tradingagents.dataflows.vendors.yahoo.ohlcv import (
+            _SOURCE_COLUMN,
+            _clean_dataframe,
+            _fill_price_gaps,
+        )
+        from tradingagents.dataflows.vendors.yahoo.price_observation import session_is_complete
+
+        if cache_dir is None:
+            from tradingagents.dataflows.config import get_config
+
+            cache_dir = get_config()["data_cache_dir"]
+        path = os.path.join(cache_dir, f"{safe_ticker_component(normalize_symbol(ticker))}-YFin-data.csv")
+        if not os.path.isfile(path):
+            return None
+        cached = pd.read_csv(path, on_bad_lines="skip", encoding="utf-8")
+        if cached.empty or "Close" not in cached.columns:
+            return None
+        source = None
+        if _SOURCE_COLUMN in cached.columns:
+            source = json.loads(cached[_SOURCE_COLUMN].iloc[0])
+            cached = cached.drop(columns=[_SOURCE_COLUMN])
+        cached = cached.drop(columns=["Stock Splits", "Dividends", "Capital Gains"], errors="ignore")
+        frame = _clean_dataframe(cached)
+        frame = frame[frame["Date"] <= pd.to_datetime(as_of).normalize()]
+        if source:
+            # Drop a session that was still open when the run's download was made.
+            frame = frame[frame["Date"].map(lambda day: session_is_complete(
+                day.date(), source["retrieved_at"], source.get("exchange_timezone"),
+                source.get("regular_end")))]
+        frame = _fill_price_gaps(frame.sort_values("Date"))
+        return frame.reset_index(drop=True) if len(frame) else None
     except Exception:
         return None
