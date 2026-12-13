@@ -146,22 +146,26 @@
     }
   }
 
+  // Browsers ignore tabs and newlines anywhere in a URL and leading control
+  // characters, so a scheme is read only after every U+0000-U+0020 is removed.
+  const URL_ATTR = /^(href|src|srcset|action|formaction|poster|background|cite|codebase|data|ping)$/;
+  function unsafeAttribute(rawName, rawValue) {
+    const name = String(rawName).toLowerCase();
+    const bare = String(rawValue == null ? '' : rawValue).replace(/[\u0000- ]/g, '').toLowerCase();
+    if (/^on/.test(name) || name === 'srcdoc' || name === 'action' || name === 'formaction') return true;
+    if (name === 'style') return /url\(|expression\(/.test(bare);
+    if (name === 'href' || name.endsWith(':href')) return /^(javascript|vbscript|data):/.test(bare);
+    if (URL_ATTR.test(name)) return /^(javascript|vbscript|data|https?):|^[\\/]{2}/.test(bare);
+    return false;
+  }
+
   // Scripts, event handlers and anything that could run or fetch are removed
   // while the page is still an inert parsed document.
   function clean(page) {
     page.querySelectorAll(DROP).forEach((node) => node.remove());
     for (const node of [page, ...page.querySelectorAll('*')]) {
       for (const attr of Array.from(node.attributes)) {
-        const name = attr.name.toLowerCase();
-        const value = attr.value.trim();
-        const link = name === 'href' || name.endsWith(':href');
-        const source = name === 'src' || name === 'srcset';
-        if (/^on/i.test(name) || name === 'srcdoc' || name === 'action' || name === 'formaction' ||
-            (name === 'style' && /url\(/i.test(value)) ||
-            (link && /^(javascript|vbscript|data):/i.test(value)) ||
-            (source && /^(javascript|vbscript|https?:|\/\/)/i.test(value))) {
-          node.removeAttribute(attr.name);
-        }
+        if (unsafeAttribute(attr.name, attr.value)) node.removeAttribute(attr.name);
       }
     }
   }
@@ -306,6 +310,9 @@
         window.addEventListener('afterprint', teardown, { once: true });
         window.print();
       }
+    } catch (err) {
+      teardown();   // leave the console as it was: no print document, title restored
+      throw err;
     } finally {
       building = false;
       if (button) button.disabled = !console_.printReady();
@@ -328,7 +335,7 @@
     wait();
   }
 
-  window.RunConsolePrint = { buildPrintDocument, teardown };
+  window.RunConsolePrint = { buildPrintDocument, teardown, clean, unsafeAttribute };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

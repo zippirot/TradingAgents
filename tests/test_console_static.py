@@ -5,6 +5,7 @@ import importlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -279,7 +280,7 @@ def test_print_order_and_light_theme():
     assert re.search(r"window\.RunConsole\s*=\s*\{[^}]*renderTab", _read("console.js"), re.S)
     # Full report: fetched, parsed off-page, scripts and handlers removed, imported as nodes.
     assert "/report/complete_report.html" in script and "DOMParser" in script and "importNode" in script
-    assert "script" in script and "/^on/i" in script
+    assert "script" in script and "unsafeAttribute" in script and "u0000- " in script
     assert "window.print()" in script and "afterprint" in script and "document.title" in script
     assert "buildPrintDocument" in script
     assert "get('print')" in script
@@ -308,3 +309,72 @@ def test_download_button_disabled_until_report_ready():
     # The embedded report's own buttons are hidden inside the console.
     theme = _read("report-theme.css")
     assert re.search(r"body\.run-console \.copy-all,\s*body\.run-console \.download-pdf\s*\{\s*display:\s*none", theme)
+
+
+_SANITIZER_PROBE = r"""
+const fs = require('fs');
+global.window = {};
+global.location = { search: '' };
+global.document = { readyState: 'complete', getElementById: () => null };
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const P = window.RunConsolePrint;
+
+// A minimal element tree standing in for the DOMParser result (attribute
+// values already entity-decoded, as the parser would give them).
+function el(tag, attrs, children, cls) {
+  const node = { tagName: tag, cls: cls || [], children: [], parent: null,
+    attributes: Object.entries(attrs || {}).map(([name, value]) => ({ name, value })) };
+  node.removeAttribute = (n) => { node.attributes = node.attributes.filter((a) => a.name !== n); };
+  node.remove = () => { if (node.parent) node.parent.children = node.parent.children.filter((c) => c !== node); };
+  node.getAttribute = (n) => { const a = node.attributes.find((x) => x.name === n); return a ? a.value : null; };
+  const all = () => node.children.flatMap((c) => [c, ...c.all()]);
+  node.all = all;
+  node.querySelectorAll = (sel) => {
+    if (sel === '*') return all();
+    const parts = sel.split(',').map((s) => s.trim());
+    return all().filter((n) => parts.some((p) => p.startsWith('.') ? n.cls.includes(p.slice(1)) : n.tagName === p));
+  };
+  for (const c of children || []) { c.parent = node; node.children.push(c); }
+  return node;
+}
+const page = el('div', {}, [
+  el('script', {}, []),
+  el('div', {}, [el('button', { class: 'download-pdf' })], ['actions']),
+  el('p', { onclick: 'steal()', OnMouseOver: 'x()', id: 'keep' }),
+  el('a', { href: 'java\tscript:alert(1)' }),
+  el('a', { href: '\u0001javascript:alert(1)' }),
+  el('a', { href: ' JaVa\nScRiPt:alert(1)' }),
+  el('a', { href: 'data:text/html,<script>alert(1)</script>' }),
+  el('a', { 'xlink:href': 'vbs\rcript:x' }),
+  el('a', { href: '#s2' }),
+  el('a', { href: 'https://example.com/filing' }),
+  el('img', { src: 'ht\ttps://evil.example/beacon' }),
+  el('img', { src: '/\t/evil.example/beacon' }),
+  el('form', { action: '/x' }),
+  el('div', { style: 'background: u\trl(https://evil.example)' }),
+  el('iframe', { srcdoc: '<script>x</script>' })
+]);
+P.clean(page);
+const left = page.all();
+const out = {
+  tags: left.map((n) => n.tagName),
+  attrs: left.map((n) => n.attributes.map((a) => a.name + '=' + a.value))
+};
+console.log(JSON.stringify(out));
+"""
+
+
+def test_report_sanitizer_neutralizes_hostile_markup():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed; the sanitizer is not executed")
+    result = subprocess.run([node, "-e", _SANITIZER_PROBE, str(STATIC / "print.js")],
+                            capture_output=True, text=True, check=True, timeout=30)
+    out = json.loads(result.stdout.strip().splitlines()[-1])
+    assert "script" not in out["tags"] and "iframe" not in out["tags"] and "form" not in out["tags"]
+    assert "button" not in out["tags"]                     # the report's own Download PDF / Copy All
+    flat = [a for attrs in out["attrs"] for a in attrs]
+    assert not any(a.lower().startswith("on") for a in flat), flat
+    assert not any("script:" in a.lower().replace("\t", "").replace("\n", "").replace("\r", "")
+                   or "data:" in a or "evil" in a for a in flat), flat
+    assert "id=keep" in flat and "href=#s2" in flat and "href=https://example.com/filing" in flat
