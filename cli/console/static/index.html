@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run console</title>
+<link rel="stylesheet" href="/static/console.css">
+<link rel="stylesheet" href="/static/print.css">
+<script>
+  // Apply the saved theme before the page paints.
+  (function () {
+    var theme = null;
+    try { theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('rc-theme'); } catch (e) { theme = null; }
+    if (theme !== 'dark' && theme !== 'light') {
+      theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<script src="/static/stages.js" defer></script>
+<script src="/static/figures.js" defer></script>
+<script src="/static/console.js" defer></script>
+<script src="/static/print.js" defer></script>
+</head>
+<body>
+<header class="rc-header">
+  <div class="rc-header-row">
+    <div id="product" class="rc-product">TradingAgents</div>
+    <div><span id="ticker" class="rc-ticker">—</span> <span id="company" class="rc-muted"></span></div>
+    <div id="as-of" class="rc-muted">As of —</div>
+    <nav id="tabs" class="rc-tabs" aria-label="Views">
+      <button type="button" data-tab="run" aria-pressed="true">Run monitor</button>
+      <button type="button" data-tab="sheet" aria-pressed="false">Tear sheet</button>
+      <button type="button" data-tab="note" aria-pressed="false">Research note</button>
+      <button type="button" data-tab="full" aria-pressed="false">Full report</button>
+      <button type="button" data-tab="record" aria-pressed="false">Audit record</button>
+    </nav>
+    <button type="button" id="download-pdf" class="rc-btn" disabled title="Available once the run has finished and its report is saved">Download PDF</button>
+    <button type="button" id="theme-toggle" class="rc-btn">Light theme</button>
+  </div>
+</header>
+
+<main>
+  <div id="fail-banner" class="rc-fail" role="alert" hidden></div>
+  <div id="view-run" class="rc-view">
+    <div class="rc-bands">
+      <section id="kpis" class="rc-kpis" aria-label="Run totals"></section>
+      <section id="band" class="rc-band" aria-label="Instrument"></section>
+    </div>
+
+    <div class="rc-row">
+      <section class="rc-map" aria-label="Process map">
+        <div class="rc-title">Process map</div>
+        <div id="map" class="rc-map-canvas"></div>
+      </section>
+      <div class="rc-side">
+        <section id="selected" class="rc-selected" aria-label="Selected stage output" aria-live="polite">
+          <div class="rc-selected-top"><span id="sel-name" class="rc-strong"></span><span id="sel-status" class="rc-muted rc-small"></span></div>
+          <h2 id="sel-head" class="rc-serif-head"></h2>
+          <p id="sel-body" class="rc-serif-body"></p>
+          <p id="sel-note" class="rc-muted rc-small"></p>
+          <div id="sel-text-wrap" hidden>
+            <div id="sel-text-label" class="rc-muted rc-small"></div>
+            <div id="sel-text" class="rc-sel-text" tabindex="0" aria-live="off" aria-labelledby="sel-text-label"></div>
+          </div>
+          <button type="button" id="sel-read" class="rc-link" hidden>Open this section in the full report</button>
+        </section>
+        <section class="rc-feeds" aria-label="Data feeds">
+          <div class="rc-feed-row rc-feed-head"><span class="rc-strong">Data feeds</span><span>Retrieved</span><span class="rc-right">Status</span></div>
+          <div id="feeds"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="rc-row">
+      <section class="rc-ledger" aria-label="Stage timeline">
+        <div id="ledger" class="rc-ledger-inner"></div>
+      </section>
+      <section class="rc-log" aria-label="Messages and tools">
+        <div class="rc-log-head"><span class="rc-strong">Messages and tools</span><span id="log-count" class="rc-muted rc-small"></span></div>
+        <div id="log" class="rc-log-list"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="view-sheet" class="rc-view rc-placeholder" hidden><p>The tear sheet appears here once the run's report is ready.</p></div>
+  <div id="view-note" class="rc-view rc-placeholder" hidden><p>The research note appears here once the run's report is ready.</p></div>
+  <div id="view-full" class="rc-view rc-placeholder" hidden><p>The full report appears here once the run's report is ready.</p></div>
+  <div id="view-record" class="rc-view rc-placeholder" hidden><p>The audit record appears here once the run's report is ready.</p></div>
+</main>
+
+<footer id="run-footer" class="rc-footer" aria-label="Run settings">
+  <span>Status <strong id="f-status">Connecting</strong></span>
+  <span>Deep model <span id="f-deep" class="rc-ink">—</span></span>
+  <span>Quick model <span id="f-quick" class="rc-ink">—</span></span>
+  <span>Provider <span id="f-provider" class="rc-ink">—</span></span>
+  <span>Debate rounds <span id="f-rounds" class="rc-ink">—</span></span>
+  <span>Data <span id="f-data" class="rc-ink">—</span></span>
+  <span>Build <span id="f-build" class="rc-ink">—</span></span>
+</footer>
+</body>
+</html>

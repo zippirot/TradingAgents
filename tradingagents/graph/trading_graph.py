@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -884,8 +885,13 @@ class TradingAgentsGraph:
 
         return final_state, run_rating(final_state)
 
-    def stream_run(self, graph_input, **args):
+    def stream_run(self, graph_input, *, on_task=None, **args):
         """Stream a run as ``(messages, state)`` pairs.
+
+        ``on_task(name, phase, error)``, if given, hears each top-level task
+        start and finish (``phase`` is "start" or "finish"; ``error`` is the
+        failure's type name, else None). It never changes what is yielded, and
+        an exception in it is logged and ignored.
 
         ``messages`` are the agents' messages, the analysts' included. ``state``
         is the run's state after a top-level step; for a step inside an analyst's
@@ -906,6 +912,20 @@ class TradingAgentsGraph:
         try:
             while (step := context.run(next, stream, None)) is not None:
                 namespace, mode, chunk = step
+                if on_task is not None and not namespace and mode == "tasks":
+                    try:
+                        error = chunk.get("error")
+                        if "input" in chunk:
+                            on_task(chunk["name"], "start", None)
+                        elif "result" in chunk or error is not None:
+                            if isinstance(error, BaseException):
+                                error = type(error).__name__
+                            elif error is not None:
+                                match = re.match(r"\w+", str(error))
+                                error = match.group(0) if match else str(error)
+                            on_task(chunk["name"], "finish", error)
+                    except Exception:
+                        logger.debug("on_task hook failed", exc_info=True)
                 if namespace:
                     result = chunk.get("result") if mode == "tasks" else None
                     if isinstance(result, dict):
