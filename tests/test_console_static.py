@@ -20,7 +20,7 @@ from cli.display import MessageBuffer
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "cli" / "console" / "static"
-FILES = ("index.html", "console.css", "console.js", "figures.js", "stages.js")
+FILES = ("index.html", "console.css", "console.js", "figures.js", "stages.js", "report-theme.css")
 
 # The approved theme tokens (brief, Task 7), in this order.
 TOKENS = ("bg", "panel", "panel2", "ink", "muted", "line", "accent", "on-accent", "ok", "run", "wire", "idle")
@@ -148,3 +148,63 @@ def test_figures_define_the_run_monitor_drawings_and_no_external_assets():
         text = _read(name)
         assert "http://" not in text.replace("http://www.w3.org", "") and "https://" not in text, name
     assert "prefers-reduced-motion" in _read("console.css") and "prefers-reduced-motion" in figures
+
+
+# Report token -> console token, per theme (report-theme.css restyles complete_report.html).
+REPORT_TOKENS = {"paper": "bg", "ink": "ink", "muted": "muted", "rule": "line", "wash": "panel2",
+                 "accent": "accent", "edge": "line"}
+TEAR_SHEET_FIGURES = ("price-history", "quarterly-results", "price-references", "capital-structure",
+                      "ev-by-debt", "valuation-history")
+
+
+def _css_rules(css):
+    """(selector list, body) for every rule, comments removed. No nested at-rules expected."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return [(sel.strip(), body) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)]
+
+
+def test_report_theme_overrides_report_tokens_only():
+    css = _read("report-theme.css")
+    rules = _css_rules(css)
+    assert rules, "report-theme.css has no rules"
+    assert "@" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S), "no at-rules: everything stays scoped"
+    for selectors, _body in rules:
+        for selector in selectors.split(","):
+            assert selector.strip().startswith("body.run-console"), f"unscoped selector {selector.strip()!r}"
+    for theme, values in THEMES.items():
+        approved = dict(zip(TOKENS, values.split(), strict=True))
+        body = next((b for s, b in rules if s == f'body.run-console[data-theme="{theme}"]'), None)
+        assert body, f"no token block for the {theme} theme"
+        declared = dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})", body))
+        for report_token, console_token in REPORT_TOKENS.items():
+            assert declared.get(report_token, "").upper() == approved[console_token], (theme, report_token)
+
+
+def _renderer_keys(script, table):
+    match = re.search(rf"const {table} = \{{(.*?)\}};", script, re.S)
+    assert match, f"console.js has no {table} table"
+    return set(re.findall(r"^\s*(\w+)\s*:", match.group(1), re.M))
+
+
+def test_every_data_block_has_a_renderer(tmp_path):
+    from cli.console.report_data import build_console_data
+
+    state = json.loads((ROOT / "tests" / "fixtures" / "console_final_state.json").read_text())
+    state.pop("document_followups", None)
+    data = build_console_data(state, tmp_path, None)
+    script = _read("console.js")
+    for section, table in (("tear_sheet", "SHEET_PANELS"), ("research_note", "NOTE_PANELS"),
+                           ("audit_record", "RECORD_PANELS")):
+        blocks = set(data[section]) - {"status"}
+        assert blocks, section
+        assert blocks == _renderer_keys(script, table), section
+    # Every block can be unavailable; the panel says so in place, with the reason.
+    assert "Unavailable for this run" in script
+    assert "openReportAt" in script and re.search(r"window\.RunConsole\s*=\s*\{[^}]*openReportAt", script, re.S)
+    # Report text is written as text, never parsed as markup.
+    for name in ("console.js", "figures.js"):
+        assert "innerHTML" not in _read(name) and "insertAdjacentHTML" not in _read(name), name
+    figures = _read("figures.js")
+    for name in TEAR_SHEET_FIGURES:
+        assert f"'{name}'" in figures, f"figures.js has no {name} figure"
+        assert re.search(rf"F\['{name}'\]|figure\('{name}'", script), f"the tear sheet does not draw {name} through FIGURES"

@@ -93,6 +93,107 @@ button:focus-visible, a:focus-visible, [data-stage]:focus-visible { outline: 2px
 
 .rc-placeholder { padding: 40px 20px; color: var(--muted); text-align: center; }
 
+/* ---- report tabs: tear sheet, research note, full report, audit record ---- */
+.rc-mono { font-family: 'IBM Plex Mono', Menlo, monospace; font-size: 12px; }
+.rc-accent { color: var(--accent); }
+.rc-serif { font-family: 'IBM Plex Serif', Georgia, serif; }
+.rc-wrap { overflow-wrap: anywhere; }
+.rc-pad { margin: 0; padding: 3px 10px; }
+.rc-review { margin: 10px 14px 0; padding: 6px 10px; background: var(--panel); border: 1px solid var(--run); border-left-width: 4px; }
+.rc-review strong { color: var(--run); font-weight: 600; }
+.rc-unavailable { padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+
+.rc-sheet { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; padding: 10px 14px 16px; }
+.rc-sheet-main { flex: 999 1 720px; min-width: 0; }
+.rc-side-panel { flex: 1 1 300px; max-width: 340px; background: var(--panel); border: 1px solid var(--line); box-sizing: border-box; }
+@media (min-width: 1100px) { .rc-side-panel { position: sticky; top: 52px; } }
+.rc-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
+.rc-record { padding: 10px 14px 16px; }
+.rc-p { background: var(--panel); border: 1px solid var(--line); min-width: 0; overflow-x: auto; }
+.rc-p h2, .rc-side-panel h2 { margin: 0; padding: 5px 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--line); background: var(--panel2); }
+.rc-4 { grid-column: span 4; } .rc-5 { grid-column: span 5; } .rc-7 { grid-column: span 7; }
+.rc-8 { grid-column: span 8; } .rc-12 { grid-column: span 12; }
+.rc-tall { grid-row: span 2; }
+.rc-4 .rc-t td { white-space: normal; }
+.rc-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+@media (max-width: 980px) { .rc-4, .rc-5, .rc-7, .rc-8 { grid-column: span 12; } .rc-tall { grid-row: auto; } }
+.rc-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rc-t th { font-weight: 400; color: var(--muted); text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+.rc-t td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; vertical-align: top; }
+.rc-t th:first-child, .rc-t td:first-child, .rc-t .rc-l { text-align: left; }
+.rc-t td.rc-w { white-space: normal; min-width: 180px; }
+.rc-t tr:last-child td { border-bottom: 0; }
+.rc-t .rc-b { font-weight: 600; }
+.rc-row-close td { background: var(--panel2); }
+.rc-note { margin: 0; padding: 5px 10px; color: var(--muted); font-size: 12px; line-height: 1.35; border-top: 1px solid var(--line); }
+.rc-note .rc-link { font-size: 12px; }
+.rc-ref { background: none; border: 1px solid var(--line); border-radius: 2px; padding: 0 4px; margin-left: 2px; font-family: 'IBM Plex Mono', Menlo, monospace; font-size: 11px; line-height: 16px; color: var(--accent); cursor: pointer; }
+.rc-ref:hover, .rc-ref[aria-pressed="true"] { background: var(--panel2); }
+.rc-ref:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rc-fig { padding: 4px 6px; }
+.rc-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 10px; font-size: 12px; min-height: 20px; }
+.rc-legend strong { font-weight: 600; }
+.rc-legend-date { margin-left: auto; }
+.rc-swatch { display: inline-block; width: 14px; height: 2px; vertical-align: middle; }
+.rc-swatch-dash { height: 0; border-top: 2px dashed var(--muted); }
+.rc-rec { padding: 8px 10px; }
+.rc-rec p { margin: 4px 0 2px; }
+.rc-rating { font-family: 'IBM Plex Serif', Georgia, serif; font-size: 32px; font-weight: 600; line-height: 1.1; color: var(--accent); }
+.rc-rating-review { color: var(--run); }
+.rc-details { padding: 4px 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.rc-details summary { cursor: pointer; }
+.rc-details ul { margin: 4px 0; padding-left: 18px; }
+.rc-details .rc-t { color: var(--ink); }
+.rc-insp-head { padding: 8px 10px; }
+.rc-insp-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.rc-insp-row { margin: 0; padding: 4px 10px; border-top: 1px solid var(--line); }
+.rc-insp-row a, .rc-row6 a { color: var(--accent); }
+.rc-quote { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); font-family: 'IBM Plex Serif', Georgia, serif; }
+.rc-insp-codes { display: flex; flex-wrap: wrap; gap: 4px 2px; padding: 6px 10px; border-top: 1px solid var(--line); }
+
+.rc-notepage { max-width: 1120px; margin: 0 auto; padding: 20px 20px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 20px 36px; align-items: flex-start; color: var(--ink); font-size: 13px; line-height: 1.4; }
+.rc-note-main { flex: 999 1 560px; min-width: 0; background: var(--panel); border: 1px solid var(--line); padding: 26px 32px; box-sizing: border-box; font-family: 'IBM Plex Serif', Georgia, serif; font-size: 16px; line-height: 1.62; }
+.rc-note-main > p { max-width: 70ch; margin: 0 0 12px; }
+.rc-note-main h1 { margin: 0 0 4px; font-size: 28px; font-weight: 600; line-height: 1.2; }
+.rc-note-kicker { font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif; color: var(--muted); font-size: 13px; }
+.rc-note-main > p.rc-note-kicker { margin-bottom: 4px; }
+.rc-note-main > p.rc-note-def { color: var(--muted); margin-bottom: 18px; }
+.rc-note-h2 { margin: 22px 0 8px; font-size: 18px; font-weight: 600; padding-top: 12px; border-top: 1px solid var(--line); }
+.rc-note-def + .rc-note-h2 { margin-top: 0; border-top: 2px solid var(--ink); }
+.rc-note-label { font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 12px; color: var(--muted); }
+.rc-note-main .rc-unavailable { font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 13px; padding: 0 0 12px; }
+.rc-committee { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 13px; line-height: 1.45; }
+.rc-committee-3 { grid-template-columns: 136px 1fr auto; }
+.rc-committee-links { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.rc-committee .rc-link { text-align: right; white-space: nowrap; }
+.rc-note-side { flex: 1 1 280px; max-width: 340px; }
+.rc-toc-box h2 { background: var(--panel); border-bottom: 0; padding: 12px 14px 6px; }
+.rc-toc { margin: 0; padding: 0 14px; list-style: none; }
+.rc-toc li { display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; padding: 5px 0; border-top: 1px solid var(--line); }
+.rc-toc-box > p { margin: 8px 14px 12px; }
+
+.rc-kv { display: grid; grid-template-columns: 150px 1fr; gap: 0 10px; padding: 3px 10px; border-bottom: 1px solid var(--line); }
+.rc-kv span:first-child { color: var(--muted); }
+.rc-kv span:last-child { overflow-wrap: anywhere; }
+.rc-row2, .rc-row6 { display: grid; gap: 0 10px; padding: 3px 10px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.rc-row2 { grid-template-columns: 110px 1fr; }
+.rc-row2 > span:first-child { white-space: nowrap; }
+.rc-row2-wide { grid-template-columns: 130px 1fr; }
+.rc-row2-wide > span:first-child { white-space: normal; }
+.rc-row2-narrow { grid-template-columns: 52px 1fr; }
+.rc-row6 { grid-template-columns: 52px 168px 84px 84px minmax(120px, 1fr) 64px; min-width: 620px; }
+.rc-head { color: var(--muted); font-size: 12px; }
+.rc-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-h3 { margin: 8px 10px 4px; font-size: 13px; font-weight: 600; }
+.rc-list { margin: 0 0 6px; padding: 0 10px 0 28px; font-size: 12px; }
+.rc-history { padding-bottom: 6px; }
+.rc-history .rc-pad { font-size: 12px; color: var(--muted); }
+.rc-scroll { max-height: 320px; overflow: auto; border-top: 1px solid var(--line); }
+
+.rc-full-head:empty { display: none; }
+.rc-full-head .rc-review { margin-bottom: 10px; }
+.rc-report-frame { display: block; width: 100%; height: calc(100vh - var(--rc-chrome, 90px)); border: 0; background: var(--bg); }
+
 /* pinned footer */
 .rc-footer { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 5px 14px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .rc-footer strong { font-weight: 600; }

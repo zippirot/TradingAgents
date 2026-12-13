@@ -270,12 +270,327 @@
     return svg;
   }
 
+
+  // ---- tear sheet charts -----------------------------------------------------
+  // Series take the theme's line colors; every number drawn as text uses ink
+  // (or muted for axis labels), never a series color.
+
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const isNum = (v) => typeof v === 'number' && isFinite(v);
+
+  function chartRoot(width, height, label) {
+    const svg = svgRoot(width, height, label);
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('style', 'font-variant-numeric: tabular-nums; display: block; width: 100%; height: auto');
+    return svg;
+  }
+
+  // A step of 1, 2 or 5 x 10^n giving about `count` intervals over the span.
+  function niceStep(span, count) {
+    const raw = span / Math.max(1, count);
+    const mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const n = raw / mag;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+  }
+
+  function extent(values, padShare) {
+    const v = values.filter(isNum);
+    if (!v.length) return [0, 1];
+    let lo = Math.min(...v);
+    let hi = Math.max(...v);
+    if (lo === hi) { lo -= Math.abs(lo) * 0.1 || 1; hi += Math.abs(hi) * 0.1 || 1; }
+    const pad = (hi - lo) * (padShare || 0);
+    return [lo - pad, hi + pad];
+  }
+
+  function fmtNum(v, digits) {
+    return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  // $1.23B, $456.7M, $12.3K; negatives in parentheses.
+  function money(v) {
+    if (!isNum(v)) return '—';
+    const a = Math.abs(v);
+    const text = a >= 1e9 ? '$' + fmtNum(a / 1e9, 2) + 'B' : a >= 1e6 ? '$' + fmtNum(a / 1e6, 1) + 'M'
+      : a >= 1e3 ? '$' + fmtNum(a / 1e3, 1) + 'K' : '$' + fmtNum(a, 2);
+    return v < 0 ? '(' + text + ')' : text;
+  }
+  const times = (v) => (isNum(v) ? v.toFixed(2) + '×' : '—');
+
+  function monthLabel(iso) {
+    const m = /^(\d{4})-(\d{2})/.exec(String(iso || ''));
+    return m ? MONTHS[Number(m[2]) - 1] + ' ' + m[1] : String(iso || '');
+  }
+
+  // Path through the points, starting a new piece after any missing value.
+  function linePath(points) {
+    let d = '';
+    let pen = false;
+    for (const [x, y] of points) {
+      if (!isNum(y)) { pen = false; continue; }
+      d += (pen ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+      pen = true;
+    }
+    return d;
+  }
+
+  // Spread label positions so neighbours are at least `gap` apart, inside [lo, hi].
+  function spread(ys, gap, lo, hi) {
+    const order = ys.map((y, i) => [y, i]).sort((a, b) => a[0] - b[0]);
+    const out = new Array(ys.length);
+    let last = -Infinity;
+    for (const [y, i] of order) { out[i] = Math.max(y, last + gap); last = out[i]; }
+    if (last > hi) {
+      let next = hi + gap;
+      for (let k = order.length - 1; k >= 0; k--) {
+        const i = order[k][1];
+        out[i] = Math.min(out[i], next - gap);
+        next = out[i];
+      }
+    }
+    return out.map((y) => Math.max(lo, y));
+  }
+
+  // data: { series: [{date, close, sma50, sma200, volume}], label? }
+  // The svg carries data-x0, data-x1, data-vw and data-n so a page can map a
+  // pointer to a session, and an invisible .rc-hover line to move.
+  function priceHistory(data, theme) {
+    const c = palette(theme);
+    const rows = (data.series || []).filter((r) => r && isNum(r.close));
+    const W = 760, H = 250, X0 = 44, X1 = 690, Y0 = 8, Y1 = 226;
+    const svg = chartRoot(W, H, data.label || 'Daily close with the 50-day and 200-day averages');
+    if (!rows.length) return svg;
+    const [lo, hi] = extent(rows.flatMap((r) => [r.close, r.sma50, r.sma200]), 0.06);
+    const n = rows.length;
+    const px = (i) => X0 + (n === 1 ? 0 : i / (n - 1)) * (X1 - X0);
+    const py = (v) => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0);
+    const step = niceStep(hi - lo, 4);
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      el('line', { x1: X0, x2: X1, y1: py(v).toFixed(1), y2: py(v).toFixed(1), stroke: c.line, 'stroke-width': 1 }, svg);
+      text(svg, X0 - 5, py(v) + 4, fmtNum(v, step < 1 ? 1 : 0), { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+    }
+    let lastX = -Infinity;
+    rows.forEach((r, i) => {
+      const month = String(r.date).slice(0, 7);
+      if (i && month === String(rows[i - 1].date).slice(0, 7)) return;
+      if (px(i) - lastX < 44) return;
+      lastX = px(i);
+      text(svg, px(i), 244, MONTHS[Number(month.slice(5, 7)) - 1] || '', { fill: c.muted, 'font-size': 11, 'text-anchor': 'middle' });
+    });
+    const vmax = Math.max(0, ...rows.map((r) => (isNum(r.volume) ? r.volume : 0)));
+    if (vmax > 0) {
+      const d = rows.map((r, i) => (isNum(r.volume) && r.volume > 0
+        ? 'M' + px(i).toFixed(1) + ' ' + Y1 + 'V' + (Y1 - r.volume / vmax * 26).toFixed(1) : '')).join('');
+      el('path', { d, fill: 'none', stroke: c.idle, 'stroke-width': 2 }, svg);
+    }
+    el('path', { d: linePath(rows.map((r, i) => [px(i), isNum(r.sma200) ? py(r.sma200) : null])),
+      fill: 'none', stroke: c.muted, 'stroke-width': 1.2, 'stroke-dasharray': '4 3' }, svg);
+    el('path', { d: linePath(rows.map((r, i) => [px(i), isNum(r.sma50) ? py(r.sma50) : null])),
+      fill: 'none', stroke: c.ink, 'stroke-width': 1.2 }, svg);
+    el('path', { d: linePath(rows.map((r, i) => [px(i), py(r.close)])),
+      fill: 'none', stroke: c.accent, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+    const last = rows[n - 1];
+    el('circle', { cx: px(n - 1).toFixed(1), cy: py(last.close).toFixed(1), r: 3.5, fill: c.accent }, svg);
+    text(svg, 696, py(last.close) + 4, fmtNum(last.close, 2), { fill: c.ink, 'font-size': 11, 'font-weight': 600 });
+    el('line', { class: 'rc-hover', x1: X1, x2: X1, y1: Y0, y2: Y1, stroke: c.muted, 'stroke-width': 1, opacity: 0 }, svg);
+    svg.setAttribute('data-x0', X0);
+    svg.setAttribute('data-x1', X1);
+    svg.setAttribute('data-vw', W);
+    svg.setAttribute('data-n', n);
+    return svg;
+  }
+
+  // data: { periods: [{period_end, values: {revenue, gross_profit, operating_income}}] }
+  const QUARTER_SERIES = [
+    { key: 'revenue', label: 'Revenue', color: 'accent' },
+    { key: 'gross_profit', label: 'Gross profit', color: 'wire' },
+    { key: 'operating_income', label: 'Operating income', color: 'idle' }
+  ];
+  function quarterlyResults(data, theme) {
+    const c = palette(theme);
+    const periods = data.periods || [];
+    const W = 560, H = 210, X0 = 44, X1 = 552, Y0 = 26, Y1 = 186;
+    const svg = chartRoot(W, H, 'Quarterly revenue, gross profit and operating income, USD millions');
+    let lx = X0;
+    for (const s of QUARTER_SERIES) {
+      el('rect', { x: lx, y: 6, width: 10, height: 10, fill: c[s.color] }, svg);
+      text(svg, lx + 14, 15, s.label, { fill: c.ink, 'font-size': 11 });
+      lx += 24 + s.label.length * 6.2;
+    }
+    if (!periods.length) return svg;
+    const values = periods.flatMap((p) => QUARTER_SERIES.map((s) => (p.values || {})[s.key] / 1e6));
+    let [lo, hi] = extent(values.concat([0]), 0);
+    hi += (hi - lo) * 0.12;
+    const py = (v) => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0);
+    const step = niceStep(hi - lo, 4);
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      el('line', { x1: X0, x2: X1, y1: py(v).toFixed(1), y2: py(v).toFixed(1), stroke: c.line, 'stroke-width': 1 }, svg);
+      text(svg, X0 - 5, py(v) + 4, fmtNum(v, 0), { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+    }
+    const slot = (X1 - X0) / periods.length;
+    const bar = Math.min(26, (slot - 16) / QUARTER_SERIES.length);
+    periods.forEach((p, i) => {
+      const x = X0 + i * slot + (slot - bar * QUARTER_SERIES.length) / 2;
+      QUARTER_SERIES.forEach((s, k) => {
+        const v = (p.values || {})[s.key];
+        if (!isNum(v)) return;
+        const m = v / 1e6;
+        const top = Math.min(py(m), py(0));
+        el('rect', { x: (x + k * bar).toFixed(1), y: top.toFixed(1), width: (bar - 2).toFixed(1),
+          height: Math.max(1, Math.abs(py(m) - py(0))).toFixed(1), fill: c[s.color] }, svg);
+        if (k === 0) {
+          text(svg, x + bar / 2 - 1, top - 4, fmtNum(m, 1), { fill: c.ink, 'font-size': 10, 'text-anchor': 'middle' });
+        }
+      });
+      text(svg, X0 + i * slot + slot / 2, 202, monthLabel(p.period_end), { fill: c.muted, 'font-size': 11, 'text-anchor': 'middle' });
+    });
+    el('line', { x1: X0, x2: X1, y1: py(0).toFixed(1), y2: py(0).toFixed(1), stroke: c.wire, 'stroke-width': 1 }, svg);
+    return svg;
+  }
+
+  // data: { levels: [{label, value, kind: 'close' | 'level' | 'scenario'}] }
+  // A vertical price track: markers at their true height, labels spread apart.
+  function priceReferences(data, theme) {
+    const c = palette(theme);
+    const levels = (data.levels || []).filter((l) => isNum(l.value));
+    const W = 360, H = Math.max(180, levels.length * 17 + 24), TX = 92, Y0 = 12, Y1 = H - 12;
+    const svg = chartRoot(W, H, 'Price references on one scale, with the completed close marked');
+    if (!levels.length) return svg;
+    const [lo, hi] = extent(levels.map((l) => l.value), 0.04);
+    const py = (v) => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0);
+    el('line', { x1: TX, x2: TX, y1: Y0, y2: Y1, stroke: c.line, 'stroke-width': 2 }, svg);
+    const ys = levels.map((l) => py(l.value));
+    const at = spread(ys, 15, Y0 + 4, Y1 + 4);
+    levels.forEach((l, i) => {
+      const close = l.kind === 'close';
+      el('path', { d: 'M' + (TX + 5) + ' ' + ys[i].toFixed(1) + 'L' + (TX + 14) + ' ' + at[i].toFixed(1) + 'H' + (TX + 18),
+        fill: 'none', stroke: c.line, 'stroke-width': 1 }, svg);
+      if (l.kind === 'scenario') {
+        el('rect', { x: TX - 3.5, y: (ys[i] - 3.5).toFixed(1), width: 7, height: 7, fill: c.panel, stroke: c.wire,
+          'stroke-width': 1.5, transform: 'rotate(45 ' + TX + ' ' + ys[i].toFixed(1) + ')' }, svg);
+      } else {
+        el('circle', { cx: TX, cy: ys[i].toFixed(1), r: close ? 5 : 3.5, fill: close ? c.accent : c.wire }, svg);
+      }
+      text(svg, TX - 10, at[i] + 4, fmtNum(l.value, 2), {
+        fill: c.ink, 'font-size': 11, 'text-anchor': 'end', 'font-weight': close ? 600 : 400 });
+      text(svg, TX + 22, at[i] + 4, l.label, { fill: close ? c.ink : c.muted, 'font-size': 11, 'font-weight': close ? 600 : 400 });
+    });
+    return svg;
+  }
+
+  // data: { items: [{label, value, kind: 'equity' | 'asset' | 'obligation'}] } amounts in USD
+  function capitalStructure(data, theme) {
+    const c = palette(theme);
+    const items = (data.items || []).filter((i) => isNum(i.value));
+    const W = 440, ROW = 24, H = Math.max(40, items.length * ROW + 10), LX = 164, BX = 172, BW = 190;
+    const svg = chartRoot(W, H, 'Capital structure amounts on one scale, USD');
+    const max = Math.max(1, ...items.map((i) => Math.abs(i.value)));
+    const color = { equity: c.accent, asset: c.ok, obligation: c.run };
+    items.forEach((item, k) => {
+      const y = 6 + k * ROW;
+      text(svg, LX, y + 13, item.label, { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+      const w = Math.max(1, Math.abs(item.value) / max * BW);
+      el('rect', { x: BX, y: y + 3, width: w.toFixed(1), height: 12, fill: color[item.kind] || c.wire }, svg);
+      text(svg, BX + w + 6, y + 13, money(item.value), { fill: c.ink, 'font-size': 11, 'font-weight': 600 });
+    });
+    return svg;
+  }
+
+  // data: { rows: [{label, multiple, range: [low, high] | null}] }
+  function evByDebt(data, theme) {
+    const c = palette(theme);
+    const rows = (data.rows || []).filter((r) => isNum(r.multiple));
+    const W = 560, ROW = 30, H = rows.length * ROW + 34, LX = 196, BX = 204, BW = 280;
+    const svg = chartRoot(W, H, 'Enterprise value over trailing revenue, by obligation perimeter');
+    const max = Math.max(1, ...rows.flatMap((r) => [r.multiple].concat(r.range || []).filter(isNum))) * 1.05;
+    const px = (v) => BX + v / max * BW;
+    rows.forEach((r, k) => {
+      const y = 8 + k * ROW;
+      text(svg, LX, y + 13, r.label, { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+      el('rect', { x: BX, y: y + 4, width: (px(r.multiple) - BX).toFixed(1), height: 12, fill: c.wire }, svg);
+      const range = (r.range || []).filter(isNum);
+      let end = px(r.multiple);
+      if (range.length === 2) {
+        const [a, b] = [Math.min(...range), Math.max(...range)];
+        el('path', { d: 'M' + px(a).toFixed(1) + ' ' + (y + 1) + 'v18M' + px(a).toFixed(1) + ' ' + (y + 10) + 'H' +
+          px(b).toFixed(1) + 'M' + px(b).toFixed(1) + ' ' + (y + 1) + 'v18', fill: 'none', stroke: c.ink, 'stroke-width': 1.2 }, svg);
+        end = Math.max(end, px(b));
+      }
+      text(svg, end + 6, y + 14, times(r.multiple), { fill: c.ink, 'font-size': 11, 'font-weight': 600 });
+    });
+    const ly = H - 12;
+    el('rect', { x: BX, y: ly - 9, width: 12, height: 10, fill: c.wire }, svg);
+    text(svg, BX + 16, ly, 'Trailing revenue', { fill: c.muted, 'font-size': 11 });
+    el('path', { d: 'M' + (BX + 128) + ' ' + (ly - 9) + 'v10M' + (BX + 128) + ' ' + (ly - 4) + 'h14M' + (BX + 142) + ' ' + (ly - 9) + 'v10',
+      fill: 'none', stroke: c.ink, 'stroke-width': 1.2 }, svg);
+    text(svg, BX + 148, ly, 'Guided revenue range', { fill: c.muted, 'font-size': 11 });
+    return svg;
+  }
+
+  // data: { rows: [{quarter_end, multiple}], statistics: {low, median, high, count}, current: {multiple} }
+  // The quarterly series with its median, then a range track placing the current multiple.
+  function valuationHistory(data, theme) {
+    const c = palette(theme);
+    const rows = (data.rows || []).filter((r) => isNum(r.multiple));
+    const stats = data.statistics || {};
+    const now = (data.current || {}).multiple;
+    const W = 380, H = 196, X0 = 38, X1 = 300, Y0 = 10, Y1 = 112;
+    const svg = chartRoot(W, H, 'Own valuation history: quarterly multiples, median and the current multiple');
+    const [lo, hi] = extent(rows.map((r) => r.multiple).concat([now, stats.median]), 0.1);
+    const n = rows.length;
+    const px = (i) => X0 + (n <= 1 ? 0 : i / (n - 1)) * (X1 - X0);
+    const py = (v) => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0);
+    const step = niceStep(hi - lo, 3);
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      el('line', { x1: X0, x2: X1 + 24, y1: py(v).toFixed(1), y2: py(v).toFixed(1), stroke: c.line, 'stroke-width': 1 }, svg);
+      text(svg, X0 - 5, py(v) + 4, fmtNum(v, 0) + '×', { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+    }
+    if (isNum(stats.median)) {
+      el('line', { x1: X0, x2: X1 + 24, y1: py(stats.median).toFixed(1), y2: py(stats.median).toFixed(1),
+        stroke: c.muted, 'stroke-dasharray': '2 3', 'stroke-width': 1 }, svg);
+    }
+    if (n) {
+      el('path', { d: linePath(rows.map((r, i) => [px(i), py(r.multiple)])), fill: 'none', stroke: c.wire, 'stroke-width': 1.5 }, svg);
+      rows.forEach((r, i) => el('circle', { cx: px(i).toFixed(1), cy: py(r.multiple).toFixed(1), r: 2.5, fill: c.wire }, svg));
+      text(svg, X0, 128, String(rows[0].quarter_end || '').slice(0, 7), { fill: c.muted, 'font-size': 11 });
+      text(svg, X1, 128, String(rows[n - 1].quarter_end || '').slice(0, 7), { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+    }
+    if (isNum(now)) {
+      el('circle', { cx: X1 + 24, cy: py(now).toFixed(1), r: 4.5, fill: c.accent }, svg);
+      text(svg, X1 + 32, py(now) + 4, 'Now ' + times(now), { fill: c.ink, 'font-size': 11, 'font-weight': 600 });
+    }
+    // Range track: low to high of the series, median tick, current marker.
+    if (isNum(stats.low) && isNum(stats.high)) {
+      const [a, b] = extent([stats.low, stats.high, now], 0.04);
+      const tx = (v) => X0 + (v - a) / (b - a) * (W - X0 - 30);
+      const ty = 160;
+      el('line', { x1: tx(stats.low).toFixed(1), x2: tx(stats.high).toFixed(1), y1: ty, y2: ty, stroke: c.idle,
+        'stroke-width': 6, 'stroke-linecap': 'butt' }, svg);
+      if (isNum(stats.median)) {
+        el('line', { x1: tx(stats.median).toFixed(1), x2: tx(stats.median).toFixed(1), y1: ty - 8, y2: ty + 8, stroke: c.ink, 'stroke-width': 1.5 }, svg);
+        text(svg, tx(stats.median), ty - 12, 'Median ' + times(stats.median), { fill: c.ink, 'font-size': 11, 'text-anchor': 'middle' });
+      }
+      if (isNum(now)) el('circle', { cx: tx(now).toFixed(1), cy: ty, r: 5, fill: c.accent, stroke: c.panel, 'stroke-width': 1.5 }, svg);
+      text(svg, tx(stats.low), ty + 20, 'Low ' + times(stats.low), { fill: c.muted, 'font-size': 11, 'text-anchor': 'start' });
+      text(svg, tx(stats.high), ty + 20, 'High ' + times(stats.high), { fill: c.muted, 'font-size': 11, 'text-anchor': 'end' });
+    }
+    return svg;
+  }
+
   window.FIGURES = {
     'process-map': processMap,
     'stage-timeline': stageTimeline,
+    'price-history': priceHistory,
+    'quarterly-results': quarterlyResults,
+    'price-references': priceReferences,
+    'capital-structure': capitalStructure,
+    'ev-by-debt': evByDebt,
+    'valuation-history': valuationHistory,
     PALETTES,
     TEAM,
     mss,
+    money,
     timelineScale
   };
 })();
