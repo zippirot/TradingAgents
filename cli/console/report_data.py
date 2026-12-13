@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 import math
 from pathlib import Path
 
@@ -25,6 +26,12 @@ from . import PRODUCT_NAME
 from .market import market_band, price_series, technicals
 
 SCHEMA_VERSION = 1
+_log = logging.getLogger(__name__)
+
+
+def _why(exc: Exception) -> str:
+    text = " ".join(str(exc).split())[:200]
+    return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 # Report file name -> stage id used by the stage tracker.
 _FILE_STAGE = {
@@ -76,7 +83,8 @@ def _guard(builder, *args):
     try:
         return builder(*args)
     except Exception as exc:  # a malformed saved block must not hide the others
-        return _unavailable(f"Could not read this block ({type(exc).__name__}).")
+        _log.exception("console data: %s failed", getattr(builder, "__name__", builder))
+        return _unavailable(f"Could not read this block ({_why(exc)}).")
 
 
 def _words(text) -> int:
@@ -163,6 +171,8 @@ def _quarterly(state) -> dict:
     by_metric = {name: key for key, _label, names in _QUARTER_METRICS for name in names}
     periods: dict[str, dict] = {}
     for fact in facts:
+        if not isinstance(fact, dict):
+            continue
         key = by_metric.get(_map(fact).get("metric"))
         start, end = fact.get("period_start"), fact.get("period_end")
         if not key or not start or not end or fact.get("missing_reason"):
@@ -557,7 +567,8 @@ def build_console_data(final_state: dict, report_dir: Path, market) -> dict:
         view = _report_view(state)
         reason = None
     except Exception as exc:
-        view, reason = None, f"The report sections could not be read ({type(exc).__name__})."
+        _log.exception("console data: report sections failed")
+        view, reason = None, f"The report sections could not be read ({_why(exc)})."
     parts, anchors = view or ([], {})
     return {
         "schema_version": SCHEMA_VERSION,

@@ -142,3 +142,31 @@ def test_write_console_data_round_trips(tmp_path):
     assert path == tmp_path / "console_data.json"
     assert json.loads(path.read_text()) == json.loads(json.dumps(data))
     assert not re.search(r"NaN|Infinity", path.read_text())
+
+
+def _unavailable_paths(block, path=""):
+    found = []
+    if isinstance(block, dict):
+        if block.get("status") == "unavailable":
+            found.append(path)
+        else:
+            for key, value in block.items():
+                found += _unavailable_paths(value, f"{path}/{key}")
+    return found
+
+
+def test_only_expected_blocks_are_unavailable_without_market(tmp_path):
+    data = build_console_data(load_state(), tmp_path, None)
+    assert sorted(_unavailable_paths(data)) == [
+        "/audit_record/questions", "/header/market", "/research_note/summary", "/tear_sheet/price_history",
+        "/tear_sheet/references", "/tear_sheet/technicals"]
+
+
+def test_followups_without_document_corpus_make_contents_unavailable_with_reason(tmp_path):
+    data = build_console_data(load_state(followups=True), tmp_path, None)
+    contents = data["research_note"]["contents"]
+    assert contents["status"] == "unavailable"
+    assert "Document follow-up scope, questions or corpus mismatch" in contents["reason"]
+    assert data["anchors"] == {}
+    for block in (data["header"], data["verdict"], data["audit_record"]):
+        assert block["status"] == "available"
