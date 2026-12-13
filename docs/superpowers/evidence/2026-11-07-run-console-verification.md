@@ -54,4 +54,6 @@ To record when run: the URL, screenshots of each tab mid-run and after, the down
 
 ## Independent review
 
-Pending: whole-branch review by the controller.
+Done 2026-12-13. Whole-branch review of 0bb61dc7..76662ba4 on the most capable model: 0 Critical, 2 Important, 12 Minor. Important 1 (console price load could download and rewrite the shared price cache) and Important 2 (selected-stage panel lacked the stage's own text) were fixed in 76662ba4..54221188, with nosniff on every response, safe event JSON, a failure banner, sentiment feed names and README wording. A scoped re-review found every finding addressed and no new Critical or Important breakage. Full suite after the fixes: 5044 passed, 11 skipped, 0 failed; ruff and `git diff --check` clean.
+
+Left open (Minor, deferred): the "StockTwits, Reddit" feed row reads "No calls" on a real run because the sentiment analyst prefetches its data instead of streaming tool calls (counting the audit evidence records is a product decision); the mid-run market band's cache filter is looser than the loader's completeness filter (the tear-sheet close uses the run's own close); a re-filed non-debate section logs as "New turn"..
