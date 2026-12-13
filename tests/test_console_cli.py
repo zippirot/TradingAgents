@@ -70,8 +70,10 @@ def test_web_run_failure_emits_run_failed_and_reraises(monkeypatch, tmp_path, we
     fake = _WebGraph(tmp_path)
     logs = []
     original = web.WebSession.fail
+    sessions = []
 
     def spy(self, exc):
+        sessions.append(self)
         original(self, exc)
         logs.extend(e for e in self.log.since(0) if e["kind"] == "run")
 
@@ -85,6 +87,11 @@ def test_web_run_failure_emits_run_failed_and_reraises(monkeypatch, tmp_path, we
         _run_cli_web(monkeypatch, tmp_path, fake)
 
     assert logs[-1]["data"] == {"status": "failed", "error": "RuntimeError"}
+    log = (tmp_path / "results/NVDA/2026-01-10/message_tool.log").read_text()
+    rows = [json.loads(line.removeprefix("[Evaluation Attempt] "))
+            for line in log.splitlines() if line.startswith("[Evaluation Attempt] ")]
+    assert [row["event"] for row in rows] == ["started", "failed"]
+    assert sessions and sessions[0].server._httpd is None   # the server was stopped
 
 
 def test_console_command_rejects_folder_without_console_data(tmp_path):
@@ -115,7 +122,7 @@ def test_url_is_printed_when_no_graphical_browser(monkeypatch, tmp_path, web_env
     assert "Run console: http://127.0.0.1:" in capsys.readouterr().out
 
 
-def _run_cli_web(monkeypatch, tmp_path, fake):
+def _run_cli_web(monkeypatch, tmp_path, fake, port=0):
     import cli.main as m
     from cli.models import AnalystType
     from tests.test_cli_memory_log import _FakeBuffer, _NullLive
@@ -132,4 +139,51 @@ def _run_cli_web(monkeypatch, tmp_path, fake):
         "data_cache_dir": str(tmp_path / "cache"), "results_dir": str(tmp_path / "results"),
         "max_debate_rounds": 1, "max_risk_discuss_rounds": 1})
     monkeypatch.setattr(m.typer, "prompt", lambda *a, **k: "N")
-    cli_run.run_analysis(web=True)
+    cli_run.run_analysis(web=True, port=port, selections={
+        "ticker": "NVDA", "analysis_date": "2026-01-10",
+        "analysts": [AnalystType.MARKET], "asset_type": "stock"})
+
+
+def test_no_terminal_run_returns_and_stops_the_server(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(web, "load_market", lambda *a: None)
+    monkeypatch.setenv("SSH_CONNECTION", "1 2 3 4")
+    monkeypatch.setattr(cli_run.sys.stdin, "isatty", lambda: False)
+    made = []
+    original = web.WebSession.__init__
+
+    def spy(self, *a, **k):
+        original(self, *a, **k)
+        made.append(self)
+
+    monkeypatch.setattr(web.WebSession, "__init__", spy)
+    _run_cli_web(monkeypatch, tmp_path, _WebGraph(tmp_path))   # must return, not wait
+    out = capsys.readouterr().out
+    assert made[0].server._httpd is None
+    assert "no longer live" in out and "tradingagents console" in out
+
+
+def test_finish_error_fails_the_session_and_reraises(monkeypatch, tmp_path, web_env):
+    def broken(self, final_state, report_dir):
+        raise ValueError("bad data")
+
+    monkeypatch.setattr(web.WebSession, "finish", broken)
+    seen = []
+    original = web.WebSession.fail
+    monkeypatch.setattr(web.WebSession, "fail", lambda self, exc: (seen.append(exc), original(self, exc)))
+    with pytest.raises(ValueError, match="bad data"):
+        _run_cli_web(monkeypatch, tmp_path, _WebGraph(tmp_path))
+    assert isinstance(seen[0], ValueError)
+
+
+def test_port_in_use_exits_with_a_plain_message(monkeypatch, tmp_path, web_env, capsys):
+    import socket
+
+    import typer
+
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        monkeypatch.setattr(cli_run.sys.stdin, "isatty", lambda: False)
+        with pytest.raises(typer.Exit):
+            _run_cli_web(monkeypatch, tmp_path, _WebGraph(tmp_path), port=taken.getsockname()[1])
+    assert "is not available" in capsys.readouterr().out

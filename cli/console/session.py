@@ -54,12 +54,18 @@ class WebSession:
         self.url: str | None = None
         self._stop_stats = threading.Event()
 
+    def bind(self) -> str:
+        """Open the local port; raises OSError if it is taken."""
+        if self.url is None:
+            self.url = self.server.start()
+        return self.url
+
     def start(self, resumed: bool = False) -> str:
+        self.bind()
         self.tracker = StageTracker(
             self.log, self.analysts, resumed=resumed,
             research_rounds=self.config.get("max_debate_rounds", 1),
             risk_rounds=self.config.get("max_risk_discuss_rounds", 1))
-        self.url = self.server.start()
         threading.Thread(target=self._post_stats, daemon=True).start()
         return self.url
 
@@ -92,12 +98,19 @@ class WebSession:
         self.log.close()
 
     def fail(self, exc) -> None:
+        """Report the failure and stop serving; never raises, so it cannot mask the real error."""
         self._stop_stats.set()
         name = exc if isinstance(exc, str) else type(exc).__name__
-        if self.tracker is not None:
-            self.tracker.fail(name)
-        self.log.close()
-        time.sleep(0.3)   # let a connected browser read the last events
+        with contextlib.suppress(Exception):
+            if self.tracker is not None:
+                self.tracker.fail(name)
+            self.log.close()
+            time.sleep(0.3)   # let a connected browser read the last events
+        with contextlib.suppress(Exception):
+            self.server.stop()
+
+    def stop(self) -> None:
+        self._stop_stats.set()
         self.server.stop()
 
     def serve_until_interrupted(self) -> None:

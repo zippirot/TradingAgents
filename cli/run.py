@@ -218,6 +218,11 @@ def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, sel
         from cli.console.session import WebSession
 
         web_session = WebSession(selections, config, stats_handler, selected_analyst_keys, port=port)
+        try:
+            web_session.bind()
+        except OSError:
+            console.print(f"Cannot start the console: port {port or 'auto'} is not available.", markup=False)
+            raise typer.Exit(code=1) from None
 
     # Track start time for elapsed display
     start_time = time.time()
@@ -509,21 +514,38 @@ def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, sel
     console.print(f"[dim]{analyst_wall_time_tracker.format_summary()}[/dim]")
 
     if web_session is not None:
-        # The console needs the saved report beside it: save it, with its HTML page, to the run's report folder.
+        _finish_web(web_session, final_state, graph, selections, results_dir, report_dir, flags)
+        return
+    saved = _offer_reports(final_state, graph, selections["ticker"], results_dir=results_dir,
+                           save=flags.get("save"), show=flags.get("show"), html=flags.get("html"))
+    if saved is False:
+        raise typer.Exit(code=1)
+
+
+def _finish_web(web_session, final_state, graph, selections, results_dir, report_dir, flags):
+    """Save the report beside the console data, then serve it (on a terminal) or say how to reopen it."""
+    try:
+        # The console needs the saved report beside it: always save it, with its HTML page, to the run's report folder.
         saved = _offer_reports(final_state, graph, selections["ticker"], results_dir=results_dir,
                                save=True, show=flags.get("show") or False, html=True)
         if saved is False:
             web_session.fail("ReportSaveFailed")
             raise typer.Exit(code=1)
         web_session.finish(final_state, report_dir)
+    except typer.Exit:
+        raise
+    except BaseException as exc:
+        web_session.fail(exc)
+        raise
+    if sys.stdin and sys.stdin.isatty():
         console.print(f"Run console: {web_session.url}", markup=False)
         console.print("Press Ctrl+C to stop the console.", markup=False)
         web_session.serve_until_interrupted()
         return
-    saved = _offer_reports(final_state, graph, selections["ticker"], results_dir=results_dir,
-                           save=flags.get("save"), show=flags.get("show"), html=flags.get("html"))
-    if saved is False:
-        raise typer.Exit(code=1)
+    web_session.stop()
+    console.print(f"The console at {web_session.url} is no longer live (no terminal to keep it open).", markup=False)
+    console.print(f"Saved report folder: {Path(report_dir).resolve()}", markup=False)
+    console.print(f"Reopen it with: tradingagents console {Path(report_dir).resolve()}", markup=False)
 
 
 def _yes(question: str) -> bool:

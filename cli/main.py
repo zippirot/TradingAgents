@@ -75,7 +75,7 @@ def analyze(
     ),
     web: bool = typer.Option(
         False, "--web",
-        help="Show the run in a live console in your browser (served on this computer only).",
+        help="Show the run in a live console in your browser (served on this computer only). Always saves the report with its HTML page.",
     ),
     port: int = typer.Option(0, "--port", help="Port for the --web console; default picks a free one."),
 ):
