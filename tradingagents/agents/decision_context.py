@@ -501,6 +501,20 @@ def render_case_summary(record: dict, *, include_mechanical: bool = True) -> str
     return _spaced(lines)
 
 
+def horizon_basis(horizon: dict | None, summary: dict | None) -> str:
+    """How the decision horizon relates to a valuation dated at the cases' period end; empty when there is no
+    stated horizon or no yearly return. The horizon is a review date, by the user's decision of 2026-12-13."""
+    horizon, summary = horizon or {}, summary or {}
+    ends = sorted({case.get("period_end") for case in summary.get("cases") or ()
+                   if case.get("disposition") == "accepted" and case.get("period_end")})
+    if horizon.get("status") != "explicit" or summary.get("weighted_annual_return") is None or not ends:
+        return ""
+    span = ends[0] if len(ends) == 1 else f"{ends[0]} to {ends[-1]}"
+    return (f" {horizon.get('value') or horizon['text']} is when this decision is due for review, not a period the "
+            f"valuation forecasts. The valuation is a yearly rate of return from the close to the accepted cases' "
+            f"period end ({span}), set against the required yearly return. No price is forecast for the review date.")
+
+
 def render_decision_context(record: dict, *, include_mechanical: bool = True, include_cases: bool = True) -> str:
     """Render a freshly prepared card; all model text stays escaped and labeled."""
     title = 'Legacy reported rating' if record['status'] == 'legacy' else 'Canonical Portfolio Manager rating'
@@ -513,7 +527,8 @@ def render_decision_context(record: dict, *, include_mechanical: bool = True, in
              # The heading is ours, not model text: keep its bold markup after escaping the rest of the line.
              *(_display(line).replace(_display(f"**{SCENARIO_LABEL}**"), f"**{_display(SCENARIO_LABEL)}**", 1)
                for line in render_scenario_decision(record.get('scenario_decision'))),
-             f"**Horizon**: {_display(record['horizon']['text'])} — {_display(record['horizon']['authority'])}.",
+             f"**Horizon**: {_display(record['horizon']['text'])} — {_display(record['horizon']['authority'])}."
+             + _display(horizon_basis(record['horizon'], record.get('scenario_decision'))),
              f"**Evidence coverage**: {_display(coverage['status'])}; {_display(coverage['scope'])}; " + ', '.join(f'{k}: {v}' for k,v in coverage['counts'].items()) + '.',
              f"**Valuation availability**: final calculation {_display(record['target']['status'])}; supported scenarios {record['scenarios']['supported_count']}{flagged}; diagnostic scenarios {record['scenarios']['diagnostic_count']}.",
              f"**Trader provisional action**: {_display(record.get('trader_reading') or record['trader_provisional'])}; this is not the canonical Portfolio Manager rating."]
