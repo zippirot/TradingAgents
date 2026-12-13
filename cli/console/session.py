@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 
 from cli.console.events import EventLog
-from cli.console.market import load_market
+from cli.console.market import load_market, market_band
 from cli.console.report_data import build_console_data, write_console_data
 from cli.console.server import ConsoleServer
 from cli.console.tracker import StageTracker
@@ -55,6 +55,7 @@ class WebSession:
         self.tracker: StageTracker | None = None
         self.url: str | None = None
         self._stop_stats = threading.Event()
+        self._market_started = False
 
     def bind(self) -> str:
         """Open the local port; raises OSError if it is taken."""
@@ -104,6 +105,16 @@ class WebSession:
 
     def on_task(self, node, phase, error=None):
         self.tracker.on_task(node, phase, error)
+        # Prices are cached once sources are acquired; a resumed run starts at a later stage.
+        if not self._market_started and (node != "Source Acquisition" or phase == "finish"):
+            self._market_started = True
+            threading.Thread(target=self._post_market, daemon=True).start()
+
+    def _post_market(self) -> None:
+        """Append the market band (missing values null); never blocks or breaks the run."""
+        with contextlib.suppress(Exception):
+            frame = load_market(self.selections["ticker"], str(self.selections["analysis_date"]))
+            self.log.append("market", market_band(frame))
 
     def on_stream(self, messages, state):
         self.tracker.on_stream(messages, state)

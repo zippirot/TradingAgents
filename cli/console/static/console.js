@@ -24,7 +24,7 @@
     return {
       included: STAGES.map((s) => s.id), stages: {}, rounds: {}, log: [], feeds: {},
       stats: null, run: null, reports: new Set(), lastId: 0, lastT: 0, recvAt: 0,
-      latestAgent: null, current: null, picked: null, data: null, product: null, info: {},
+      latestAgent: null, current: null, picked: null, data: null, product: null, info: {}, live: {},
       connection: 'connecting'
     };
   }
@@ -167,6 +167,12 @@
       case 'stats':
         state.stats = d;
         break;
+      case 'market':
+        state.live.market = d;   // close, change, range, volume and averages; missing values null
+        break;
+      case 'band':
+        Object.assign(state.live, d);   // one of evidence, audit or rating
+        break;
       default:
         break;
     }
@@ -195,16 +201,40 @@
     return done.length ? done[done.length - 1] : state.included[0];
   }
 
+  // Band values: the saved report data wins; during a run, the live band events.
+  function evidenceBlock(header) {
+    if (header && header.evidence && header.evidence.status) return header.evidence;
+    return state.live.evidence || null;
+  }
+
   function evidenceCounts(header) {
-    const counts = header && header.evidence && header.evidence.counts;
-    if (!counts) return null;
+    const found = evidenceBlock(header);
+    const counts = found && found.counts;
+    if (!counts || typeof counts !== 'object') return null;
     return { pass: counts.pass || 0, fail: counts.fail || 0, na: counts.unavailable || 0 };
   }
 
+  function auditBlock(header) {
+    const audit = header && header.audit;
+    if (audit && audit.status) {
+      const types = audit.counts_by_type;
+      const findings = types && typeof types === 'object'
+        ? Object.values(types).reduce((sum, n) => sum + (Number(n) || 0), 0) : null;
+      return { status: audit.status, findings };
+    }
+    return state.live.audit || null;
+  }
+
   function auditFindings(header) {
-    const types = header && header.audit && header.audit.counts_by_type;
-    if (!types || typeof types !== 'object') return null;
-    return Object.values(types).reduce((sum, n) => sum + (Number(n) || 0), 0);
+    const found = auditBlock(header);
+    return found && typeof found.findings === 'number' ? found.findings : null;
+  }
+
+  const ratingOf = (verdict) => (verdict && verdict.rating) || state.live.rating || null;
+
+  function marketOf(header) {
+    const saved = header ? block(header.market) : null;
+    return saved || state.live.market || null;
   }
 
   function roundsDone(id) {
@@ -225,7 +255,7 @@
     const verdict = block(data.verdict);
     const rounds = roundsDone(id);
     if (rounds !== null) return plural(rounds, 'round');
-    if (id === 'pm' && verdict && verdict.rating) return titleCase(verdict.rating);
+    if (id === 'pm' && ratingOf(verdict)) return titleCase(ratingOf(verdict));
     if (id === 'trd' && verdict && verdict.trader_action) return cap(verdict.trader_action) + ', provisional';
     if (id === 'evd' && evidenceCounts(header)) {
       const c = evidenceCounts(header);
@@ -293,22 +323,24 @@
 
     const header = block((state.data || {}).header);
     const verdict = block((state.data || {}).verdict);
-    const market = header ? block(header.market) : null;
+    const market = marketOf(header);
     const waiting = !state.data && !(state.run && TERMINAL.includes(state.run.status));
     const pendingOr = (value) => (value !== null && value !== undefined ? value : waiting ? 'Pending' : DASH);
     const ev = evidenceCounts(header);
-    const evStatus = header && header.evidence && header.evidence.status;
+    const evStatus = (evidenceBlock(header) || {}).status;
     const findings = auditFindings(header);
-    const auditStatus = header && header.audit && header.audit.status;
-    const ohl = market ? [market.open, market.high, market.low].map((v) => fixed(v, 2)).join(' / ') : DASH;
-    const rating = verdict && verdict.rating ? titleCase(verdict.rating) : null;
+    const auditStatus = (auditBlock(header) || {}).status;
+    const none = waiting ? 'Pending' : DASH;   // until the market event or the saved data
+    const dim = market ? null : 'var(--muted)';
+    const ohl = market ? [market.open, market.high, market.low].map((v) => fixed(v, 2)).join(' / ') : none;
+    const rating = ratingOf(verdict) ? titleCase(ratingOf(verdict)) : null;
     cells($('band'), [
-      { label: 'Completed close', value: market ? fixed(market.close, 2) : DASH },
-      { label: 'Session change', value: market ? signedPct(market.change_pct, 2) : DASH },
-      { label: 'Open / high / low', value: ohl },
-      { label: 'Volume', value: market ? volume(market.volume) : DASH },
-      { label: 'vs 50-day', value: market ? signedPct(market.vs_sma50_pct, 1) : DASH },
-      { label: 'vs 200-day', value: market ? signedPct(market.vs_sma200_pct, 1) : DASH },
+      { label: 'Completed close', value: market ? fixed(market.close, 2) : none, color: dim },
+      { label: 'Session change', value: market ? signedPct(market.change_pct, 2) : none, color: dim },
+      { label: 'Open / high / low', value: ohl, color: dim },
+      { label: 'Volume', value: market ? volume(market.volume) : none, color: dim },
+      { label: 'vs 50-day', value: market ? signedPct(market.vs_sma50_pct, 1) : none, color: dim },
+      { label: 'vs 200-day', value: market ? signedPct(market.vs_sma200_pct, 1) : none, color: dim },
       { label: 'Evidence', value: pendingOr(evStatus ? cap(evStatus) + (ev ? ', ' + ev.pass + ' / ' + ev.fail + ' / ' + ev.na : '') : null),
         color: evStatus ? null : 'var(--muted)' },
       { label: 'Audit', value: pendingOr(findings !== null ? plural(findings, 'finding') : auditStatus ? cap(auditStatus) : null),
@@ -363,21 +395,21 @@
       const turns = s.segments.length;
       const detail = (spec.tier !== 'none' ? TIER[spec.tier] + ' model. ' : '') + 'Time ' + mss(s.seconds) +
         (turns > 1 ? ' over ' + turns + ' turns' : '') + '.';
-      if (id === 'pm' && verdict && verdict.rating) {
-        head = titleCase(verdict.rating);
-        body = verdict.definition || '';
-        note = verdict.horizon ? 'Horizon ' + verdict.horizon + '. ' + detail : detail;
+      if (id === 'pm' && ratingOf(verdict)) {
+        head = titleCase(ratingOf(verdict));
+        body = (verdict && verdict.definition) || '';
+        note = verdict && verdict.horizon ? 'Horizon ' + verdict.horizon + '. ' + detail : detail;
       } else if (id === 'trd' && verdict && verdict.trader_action) {
         head = 'Provisional action: ' + verdict.trader_action;
         body = (verdict.trader_reading ? verdict.trader_reading + '. ' : '') + 'Not the final rating.';
         note = detail;
-      } else if (id === 'evd' && header && header.evidence && header.evidence.status) {
+      } else if (id === 'evd' && evidenceBlock(header)) {
         const c = evidenceCounts(header);
-        head = cap(header.evidence.status) + (c ? ': ' + c.pass + ' passed, ' + c.fail + ' failed, ' + c.na + ' unavailable' : '');
+        head = cap(evidenceBlock(header).status) + (c ? ': ' + c.pass + ' passed, ' + c.fail + ' failed, ' + c.na + ' unavailable' : '');
         body = 'Determines which figures are usable. Missing values are not zero.';
         note = detail;
       } else if (id === 'aud' && auditFindings(header) !== null) {
-        head = cap((header.audit && header.audit.status) || 'Audit finished');
+        head = cap(auditBlock(header).status || 'Audit finished');
         body = plural(auditFindings(header), 'finding') + '. Findings are advisory input for the portfolio manager.';
         note = detail;
       } else if (id === 'rep') {

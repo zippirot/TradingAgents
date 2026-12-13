@@ -124,6 +124,7 @@ class StageTracker:
         self._counts = {"research": 0, "risk": 0}
         self._first_state = True
         self._last_stats = None
+        self._band_sent: set[str] = set()
         self.log.append("run", {**(run_info or {}), "status": "running", "stages": list(self.stage_ids)})
 
     # ---- helpers
@@ -214,6 +215,7 @@ class StageTracker:
                 self._reported.add(sid)
                 key, inner = _SECTIONS[sid]
                 self.log.append("report", {"section": inner or key})
+        self._band(state)
         for debate, key, per_round in (("research", "investment_debate_state", 2),
                                        ("risk", "risk_debate_state", 3)):
             sub = state.get(key)
@@ -223,6 +225,35 @@ class StageTracker:
                 of = self._rounds[debate]
                 self.log.append("round", {"debate": debate,
                                           "round": min(math.ceil(count / per_round), of), "of": of})
+
+    def _send_band(self, key, value):
+        self._band_sent.add(key)
+        self.log.append("band", {key: value})
+
+    def _band(self, state):
+        """Evidence, audit and rating for the market band, each once, as soon as the state has it."""
+        context = state.get("decision_context") if isinstance(state.get("decision_context"), dict) else {}
+        if "evidence" not in self._band_sent:
+            quality = state.get("evidence_quality")
+            coverage = context.get("coverage") if isinstance(context.get("coverage"), dict) else {}
+            status = coverage.get("status") or (quality.get("status") if isinstance(quality, dict) else None)
+            if status:
+                counts = coverage.get("counts")
+                if not isinstance(counts, dict):
+                    counts = {}
+                    for check in (quality or {}).get("checks") or ():
+                        if isinstance(check, dict) and check.get("status"):
+                            counts[check["status"]] = counts.get(check["status"], 0) + 1
+                self._send_band("evidence", {"status": status, "counts": counts})
+        audit = state.get("advisory_audit")
+        if "audit" not in self._band_sent and isinstance(audit, dict) and audit.get("status"):
+            types = audit.get("counts_by_type")
+            findings = (sum(n for n in types.values() if type(n) is int)
+                        if isinstance(types, dict) else None)
+            self._send_band("audit", {"status": audit["status"], "findings": findings})
+        rating = context.get("rating")
+        if "rating" not in self._band_sent and isinstance(rating, str) and rating:
+            self._send_band("rating", rating)
 
     def _mark_resumed(self, state):
         done = {sid for sid in self.stage_ids if sid in _SECTIONS and _section(state, sid)}

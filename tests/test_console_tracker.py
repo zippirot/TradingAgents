@@ -189,3 +189,28 @@ def test_run_info_is_added_to_the_first_run_event():
     assert first["kind"] == "run"
     assert first["data"]["ticker"] == "DOCN"
     assert first["data"]["status"] == "running" and first["data"]["stages"][0] == "src"
+
+
+def test_band_events_for_evidence_audit_and_rating_are_sent_once_each():
+    _clock, log, tr = make()
+    checks = [{"status": "pass"}, {"status": "pass"}, {"status": "unavailable"}]
+    tr.on_stream([], {"evidence_quality": {"status": "limited", "checks": checks}})
+    tr.on_stream([], {"evidence_quality": {"status": "limited", "checks": checks},
+                      "advisory_audit": {"status": "completed with findings",
+                                         "counts_by_type": {"contradiction": 1, "unsupported_claim": 2}}})
+    tr.on_stream([], {"evidence_quality": {"status": "limited", "checks": checks},
+                      "advisory_audit": {"status": "completed with findings", "counts_by_type": {}},
+                      "decision_context": {"rating": "Underweight",
+                                           "coverage": {"status": "sufficient", "counts": {"pass": 9}}}})
+    assert of_kind(log, "band") == [
+        {"evidence": {"status": "limited", "counts": {"pass": 2, "unavailable": 1}}},
+        {"audit": {"status": "completed with findings", "findings": 3}},
+        {"rating": "Underweight"},
+    ]
+
+
+def test_band_evidence_prefers_decision_context_coverage():
+    _clock, log, tr = make()
+    tr.on_stream([], {"decision_context": {"coverage": {"status": "limited", "counts": {"pass": 20, "fail": 0}}},
+                      "evidence_quality": {"status": "limited", "checks": []}})
+    assert of_kind(log, "band") == [{"evidence": {"status": "limited", "counts": {"pass": 20, "fail": 0}}}]

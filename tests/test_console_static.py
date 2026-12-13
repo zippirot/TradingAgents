@@ -79,7 +79,8 @@ def test_static_files_reference_existing_ids_and_are_packaged():
 
     script = _read("console.js")
     kinds = _event_kinds()
-    assert {"stage", "segment", "round", "message", "tool", "tool_error", "report", "stats", "run"} <= kinds
+    assert {"stage", "segment", "round", "message", "tool", "tool_error", "report", "stats", "run",
+            "market", "band"} <= kinds
     for kind in kinds:
         assert f"'{kind}'" in script, f"console.js does not handle event kind {kind!r}"
     assert "window.RunConsole" in script and "applyEvent" in script and "render" in script

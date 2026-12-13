@@ -214,3 +214,53 @@ def test_run_info_carries_selections_and_settings_without_fetching():
     started = datetime.datetime.fromisoformat(info["started_at"])
     assert started.tzinfo is not None
     assert "secret" not in json.dumps(info)   # no endpoints or credentials
+
+
+def test_market_band_event_after_sources_are_acquired(monkeypatch):
+    import pandas as pd
+
+    from cli.console.tracker import StageTracker
+
+    days = pd.bdate_range(end="2026-11-13", periods=3)
+    frame = pd.DataFrame({"Date": days, "Open": [10.0, 11.0, 12.0], "High": [11.0, 12.0, 13.0],
+                          "Low": [9.0, 10.0, 11.0], "Close": [10.0, 11.0, 12.1], "Volume": [100, 200, 300]})
+    asked = []
+    monkeypatch.setattr(web, "load_market", lambda ticker, date: asked.append((ticker, date)) or frame)
+    session = web.WebSession({"ticker": "DOCN", "analysis_date": "2026-11-13"}, {}, None, ["market"])
+    session.tracker = StageTracker(session.log, ["market"])
+    session.on_task("Source Acquisition", "start")
+    assert asked == []                       # prices are cached only once sources finish
+    session.on_task("Source Acquisition", "finish")
+    events = _market_events(session)
+    assert asked == [("DOCN", "2026-11-13")]
+    assert len(events) == 1
+    band = events[0]
+    assert band["close"] == 12.1 and band["session_date"] == "2026-11-13"
+    assert round(band["change_pct"], 2) == 10.0 and band["volume"] == 300
+    assert band["vs_sma50_pct"] is None and band["vs_sma200_pct"] is None   # too little history: null
+    session.on_task("Market Analyst", "start")
+    assert asked == [("DOCN", "2026-11-13")]  # loaded once
+
+
+def test_market_band_event_with_no_price_data_is_all_null(monkeypatch):
+    from cli.console.tracker import StageTracker
+
+    monkeypatch.setattr(web, "load_market", lambda *a: None)
+    session = web.WebSession({"ticker": "DOCN", "analysis_date": "2026-11-13"}, {}, None, ["market"])
+    session.tracker = StageTracker(session.log, ["market"])
+    session.on_task("Market Analyst", "start")   # a resumed run: sources already done
+    events = _market_events(session)
+    assert events and all(value is None for value in events[0].values())
+
+
+def _market_events(session, timeout=5.0):
+    """Wait for the background market thread's event."""
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        events = [e["data"] for e in session.log.since(0) if e["kind"] == "market"]
+        if events:
+            return events
+        time.sleep(0.02)
+    return []
