@@ -230,7 +230,7 @@ Add `--web` to follow a run in a live console in your browser instead of only in
 ```bash
 tradingagents --web
 ```
-The terminal prompts and output stay the same. The console is served on this computer only (`127.0.0.1`), and a run with `--web` always saves the report with its HTML page. **Download PDF** saves the console and full report through your browser's print dialog. Reopen a finished run later with `tradingagents console <report folder>`. If you start a run without a terminal, the console does not keep serving after the run ends; reopen it the same way.
+The setup prompts are unchanged. After the run, `--web` saves the report with its HTML page automatically instead of asking, and the terminal keeps the console open until you press Ctrl+C. The console is served on this computer only (`127.0.0.1`). **Download PDF** saves the console and full report through your browser's print dialog. Reopen a finished run later with `tradingagents console <report folder>`. If you start a run without a terminal, the console does not keep serving after the run ends; reopen it the same way.
 
 ### Markets and tickers
 
