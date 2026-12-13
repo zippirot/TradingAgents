@@ -50,6 +50,11 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # keep the terminal quiet
         pass
 
+    def end_headers(self):
+        # Every response, errors included: browsers must not guess a content type.
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
     def _send(self, status: int, body: bytes, ctype: str = "text/plain; charset=utf-8"):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -110,7 +115,7 @@ class _Handler(BaseHTTPRequestHandler):
                 events = owner.log.wait(after, 1.0)
                 if events:
                     for ev in events:
-                        payload = json.dumps(ev, ensure_ascii=False)
+                        payload = json.dumps(ev, ensure_ascii=False, default=str)
                         self.wfile.write(f"id: {ev['id']}\ndata: {payload}\n\n".encode())
                         after = ev["id"]
                     self.wfile.flush()

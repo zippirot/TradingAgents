@@ -182,3 +182,36 @@ def test_urllib_roundtrip(served):
     _, _, url, _ = served
     with urllib.request.urlopen(url + "api/state", timeout=5) as r:
         assert r.status == 200
+
+
+def test_every_response_says_nosniff(served):
+    _, _, url, _ = served
+    for path, headers, status in (("/", None, 200), ("/static/app.js", None, 200),
+                                  ("/missing", None, 404), ("/", {"Host": "evil.example"}, 403)):
+        r, _ = _get(url, path, headers)
+        assert r.status == status
+        assert r.getheader("X-Content-Type-Options") == "nosniff"
+    c = _conn(url)
+    c.request("POST", "/")
+    r = c.getresponse()
+    r.read()
+    c.close()
+    assert r.status == 501 and r.getheader("X-Content-Type-Options") == "nosniff"
+
+
+def test_stream_survives_an_event_value_json_cannot_encode(served):
+    import datetime
+
+    _, log, url, _ = served
+    log.append("tool", {"args": {"when": datetime.date(2026, 11, 13)}})
+    log.append("stats", {"llm_calls": 1})
+    log.close()
+    c = _conn(url)
+    c.request("GET", "/events")
+    r = c.getresponse()
+    assert r.getheader("X-Content-Type-Options") == "nosniff"
+    body = r.read().decode()
+    c.close()
+    datas = [json.loads(line[len("data: "):]) for line in body.splitlines() if line.startswith("data: ")]
+    assert [d["kind"] for d in datas] == ["tool", "stats"]
+    assert datas[0]["data"]["args"]["when"] == "2026-11-13"
