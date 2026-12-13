@@ -658,7 +658,7 @@ def render_target_result(result: TargetResult | dict | None) -> str:
         "**Source fact IDs**: " + ", ".join(_target_text(identifier) for identifier in result.input_fact_ids),
         "Display values are rounded; exact arithmetic remains in evidence.json → target_validation.",
     ]
-    parts.append(f"**Decision date**: {result.decision_date or 'not specified'}; rerating assumption: {_target_text(result.rerating_assumption or 'not supplied')}. No automatic near-term target or discounting is inferred.")
+    parts.append(f"**Decision date**: {result.decision_date or 'not specified'}; rerating assumption: {_target_text(result.rerating_assumption or 'not supplied')}. This value is at its period end: no near-term target is inferred from it and it is not brought back to today here; any value today is on the decision card.")
     if not assessment.final_target_eligible:
         parts.append("**Price Target**: not provided — decision-use suitability: "
                      + _target_text(assessment.suitability) + ". "

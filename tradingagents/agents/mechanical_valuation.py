@@ -441,7 +441,7 @@ def render_mechanical_valuation_grid(record):
     if compact["status"] == "not_applicable":
         return ""
     lines = ["### " + LABEL, "",
-             "Separate reference groups and revenue horizons; no pooled price range. Returns are price changes against the completed close, not annualized or dividend-inclusive returns. Future values are undiscounted.", ""]
+             "Separate reference groups and revenue horizons; no pooled price range. Returns are price changes against the completed close, not annualized or dividend-inclusive returns. Values in this section are at each period end, not brought back to today; any value today is on the decision card.", ""]
     if compact["price"]:
         price = compact["price"]
         lines += [f"Completed close: {_display_interval([price['close']] * 2)} {_cell(price['currency'])} on {_cell(price['session_date'])}.", ""]

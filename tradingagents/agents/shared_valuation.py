@@ -877,7 +877,7 @@ def render_shared_valuation(record):
                 _summary_value(row) if result['status'] == 'supported'
                 else "Unavailable — unfunded scenario")))
         if any(row["result"]["method"] == "ev_revenue" or row["request"].get("forecast") for row in rows):
-            lines += ["", "Future-period scenario values are not discounted to today."]
+            lines += ["", "The scenario values in this table are at each case's period end, not brought back to today; where the decision card gives a value today, it brings them back at the required return stated there."]
         for row in rows:
             result = row["result"]
             assessment = result.get("decision_use", {})
