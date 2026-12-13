@@ -20,7 +20,7 @@ from cli.display import MessageBuffer
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "cli" / "console" / "static"
-FILES = ("index.html", "console.css", "console.js", "figures.js", "stages.js", "report-theme.css")
+FILES = ("index.html", "console.css", "console.js", "figures.js", "stages.js", "report-theme.css", "print.css", "print.js")
 
 # The approved theme tokens (brief, Task 7), in this order.
 TOKENS = ("bg", "panel", "panel2", "ink", "muted", "line", "accent", "on-accent", "ok", "run", "wire", "idle")
@@ -208,3 +208,103 @@ def test_every_data_block_has_a_renderer(tmp_path):
     for name in TEAR_SHEET_FIGURES:
         assert f"'{name}'" in figures, f"figures.js has no {name} figure"
         assert re.search(rf"F\['{name}'\]|figure\('{name}'", script), f"the tear sheet does not draw {name} through FIGURES"
+
+
+# ---- Task 9: Download PDF -------------------------------------------------------
+
+ALL_FIGURES = ("process-map", "stage-timeline") + TEAR_SHEET_FIGURES
+
+
+def _all_rules(css):
+    """(selector, body) for every innermost rule, including rules inside @media blocks."""
+    out = []
+    for selectors, body in _css_rules(css):
+        for selector in selectors.split(","):
+            out.append((" ".join(selector.split()), body))
+    return out
+
+
+def _has(css, selector, prop, value):
+    """True when some rule names `selector` and declares `prop: value`."""
+    pattern = re.compile(rf"(^|;|\s){re.escape(prop)}\s*:\s*{re.escape(value)}\s*(;|$|!)", re.M)
+    return any(sel == selector and pattern.search(body) for sel, body in _all_rules(css))
+
+
+def test_every_figure_prints_as_one_image():
+    figures = _read("figures.js")
+    script = _read("print.js")
+    console = _read("console.js")
+    for name in ALL_FIGURES:
+        assert f"'{name}'" in figures, name
+        # Every figure the console draws for print is marked, so print.js can find it.
+        assert re.search(rf"figure\('{name}'|F\['{name}'\]", console), name
+    assert "'data-figure'" in console
+    assert "querySelectorAll('[data-figure]')" in script
+    assert "XMLSerializer" in script and "image/svg+xml" in script
+    assert "createElement('img')" in script and "createElement('figure')" in script
+    # CSS variables resolve to literal colors, so the image needs nothing from the page.
+    assert "getComputedStyle" in script and "var(" in script
+
+
+def test_print_css_keeps_modules_whole():
+    css = _read("print.css")
+    for selector in (".rc-p", ".rc-kpis", ".rc-band", ".rc-print-fig", ".rc-kv", ".rc-row2", ".rc-row6",
+                     ".rc-committee", ".rc-t tr", ".rc-print-cover", ".rc-review", "tr"):
+        assert _has(css, selector, "break-inside", "avoid"), selector
+    assert _has(css, ".rc-print-tab", "break-before", "page")
+    assert _has(css, ".rc-print-tab > h1", "break-after", "avoid")
+    assert _has(css, "thead", "display", "table-header-group")
+    assert _has(css, ".rc-print-full", "break-before", "page")
+    assert _has(css, ".rc-report main h2", "break-before", "page")
+    assert _has(css, ".rc-report h2", "break-after", "avoid")
+    assert _has(css, ".rc-report p", "orphans", "3") and _has(css, ".rc-report p", "widows", "3")
+    # US Letter, 12 mm margins, a named landscape page for the wide tabs.
+    assert _has(css, "@page", "size", "letter") and _has(css, "@page", "margin", "12mm")
+    assert _has(css, "@page wide", "size", "letter landscape")
+    assert _has(css, ".rc-print-run", "page", "wide") and _has(css, ".rc-print-sheet", "page", "wide")
+    assert _has(css, ".rc-print-fig img", "max-width", "100%")
+    assert _has(css, ".rc-print-fig img", "max-height", "230mm")
+    assert _has(css, ".rc-print-wide .rc-print-fig img", "max-height", "180mm")
+    # Chrome hidden in print: header, footer, buttons that only work on screen.
+    assert "rc-header" in css and "rc-footer" in css and "animation: none" in css
+
+
+def test_print_order_and_light_theme():
+    script = _read("print.js")
+    match = re.search(r"PRINT_TABS\s*=\s*\[([^\]]*)\]", script)
+    assert match, "print.js has no PRINT_TABS"
+    assert re.findall(r"'(\w+)'", match.group(1)) == ["run", "sheet", "note", "record", "full"]
+    assert "renderTab(tab, 'light')" in script
+    assert "data-theme', 'light'" in script
+    assert re.search(r"window\.RunConsole\s*=\s*\{[^}]*renderTab", _read("console.js"), re.S)
+    # Full report: fetched, parsed off-page, scripts and handlers removed, imported as nodes.
+    assert "/report/complete_report.html" in script and "DOMParser" in script and "importNode" in script
+    assert "script" in script and "/^on/i" in script
+    assert "window.print()" in script and "afterprint" in script and "document.title" in script
+    assert "buildPrintDocument" in script
+    assert "get('print')" in script
+    for name in ("print.js", "console.js", "figures.js"):
+        assert "innerHTML" not in _read(name) and "insertAdjacentHTML" not in _read(name), name
+
+
+def test_download_button_disabled_until_report_ready():
+    class Buttons(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.found = None
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "button" and attrs.get("id") == "download-pdf":
+                self.found = attrs
+
+    page = Buttons()
+    page.feed(_read("index.html"))
+    assert page.found is not None, "no Download PDF button"
+    assert "disabled" in page.found, "the button must start disabled"
+    assert "Download PDF" in _read("index.html")
+    assert "/static/print.js" in _read("index.html") and "/static/print.css" in _read("index.html")
+    assert re.search(r"\$\('download-pdf'\)\.disabled\s*=", _read("console.js"))
+    # The embedded report's own buttons are hidden inside the console.
+    theme = _read("report-theme.css")
+    assert re.search(r"body\.run-console \.copy-all,\s*body\.run-console \.download-pdf\s*\{\s*display:\s*none", theme)

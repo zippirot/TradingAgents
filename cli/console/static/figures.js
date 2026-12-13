@@ -237,10 +237,18 @@
     return Math.ceil(span / step) * step;
   }
 
+  // The ledger columns drawn beside the bars when data.columns is set (print):
+  // stage, model tier and result on the left, time on the right.
+  const LEDGER_W = 1000;
+  const LEDGER_BARS = [430, 900];   // x range of the bar area
+
   // data: { rows: [{id, segments: [[start, end]], open: start|null}], now,
   //         scale?, header (px, default 22), rowHeight (px, default 20), width? }
   // x positions are percentages, so the drawing stretches to its box.
+  // With data.columns, each row also carries {label, tier, result, time, muted}
+  // and the drawing is a fixed 1000 px wide ledger: one complete standalone image.
   function stageTimeline(data, theme) {
+    if (data.columns) return stageLedger(data, theme);
     const c = palette(theme);
     const rows = data.rows || [];
     const header = data.header ?? 22;
@@ -267,6 +275,41 @@
       }
     });
     el('line', { x1: pct(now), x2: pct(now), y1: header, y2: height, stroke: c.run, 'stroke-width': 1 }, svg);
+    return svg;
+  }
+
+  // The whole stage ledger as one drawing: columns, then the bars on a shared
+  // minute axis (the bars are the live drawing, nested at the bar area).
+  function stageLedger(data, theme) {
+    const c = palette(theme);
+    const rows = data.rows || [];
+    const header = 22;
+    const rowH = 20;
+    const height = header + rows.length * rowH + 1;
+    const svg = svgRoot(LEDGER_W, height, data.label || 'Stage timeline');
+    svg.setAttribute('viewBox', '0 0 ' + LEDGER_W + ' ' + height);
+    const cols = [[0, 'Stage', 'start'], [170, 'Model', 'start'], [236, 'Result', 'start'], [LEDGER_W, 'Time', 'end']];
+    for (const [x, name, anchor] of cols) {
+      text(svg, x, 15, name, { fill: x ? c.muted : c.ink, 'font-size': 12, 'font-weight': x ? 400 : 600, 'text-anchor': anchor });
+    }
+    el('line', { x1: 0, x2: LEDGER_W, y1: header - 0.5, y2: header - 0.5, stroke: c.line, 'stroke-width': 1 }, svg);
+    rows.forEach((row, i) => {
+      const y = header + i * rowH;
+      const base = y + 14;
+      text(svg, 0, base, row.label || row.id, { fill: row.muted ? c.muted : c.ink, 'font-size': 12 });
+      text(svg, 170, base, row.tier || '', { fill: c.muted, 'font-size': 12 });
+      text(svg, 236, base, row.result || '', { fill: c.muted, 'font-size': 12 });
+      text(svg, LEDGER_W, base, row.time || '', { fill: row.muted ? c.muted : c.ink, 'font-size': 12, 'text-anchor': 'end' });
+      el('line', { x1: 0, x2: LEDGER_W, y1: y + rowH - 0.5, y2: y + rowH - 0.5, stroke: c.line, 'stroke-width': 1 }, svg);
+    });
+    const bars = stageTimeline({ rows, now: data.now, scale: data.scale, header, rowHeight: rowH }, theme);
+    bars.setAttribute('x', LEDGER_BARS[0]);
+    bars.setAttribute('width', LEDGER_BARS[1] - LEDGER_BARS[0]);
+    bars.setAttribute('y', 0);
+    bars.removeAttribute('style');
+    bars.removeAttribute('role');
+    bars.removeAttribute('aria-label');
+    svg.appendChild(bars);
     return svg;
   }
 

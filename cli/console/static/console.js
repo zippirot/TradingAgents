@@ -277,7 +277,10 @@
     if (!pending) pending = setTimeout(() => { pending = 0; render(); }, 50);
   }
 
-  const theme = () => document.documentElement.getAttribute('data-theme') || 'dark';
+  // renderTab sets an override while it draws a tab for print (always light).
+  let themeOverride = null;
+  const theme = () => themeOverride || document.documentElement.getAttribute('data-theme') || 'dark';
+  let printing = false;   // the print document is up: keep its document title
 
   function renderHeader() {
     const header = block((state.data || {}).header);
@@ -290,7 +293,7 @@
     $('ticker').textContent = ticker || DASH;
     $('company').textContent = name && name !== ticker ? name : '';
     $('as-of').textContent = 'As of ' + ((header && header.as_of) || info.analysis_date || DASH);
-    document.title = (ticker ? ticker + ' ' : '') + 'Run console';
+    if (!printing) document.title = (ticker ? ticker + ' ' : '') + 'Run console';
   }
 
   function cells(target, items, cls, valueCls) {
@@ -300,7 +303,8 @@
     ])));
   }
 
-  function renderBands() {
+  // Run totals and the instrument band, as [label, value, color] items.
+  function bandItems() {
     const stats = state.stats || {};
     const included = state.included;
     const done = included.filter((id) => finishedStatus(statusOf(id))).length;
@@ -312,7 +316,7 @@
     const calls = metrics && num(metrics.model_calls) !== null ? metrics.model_calls : stats.llm_calls;
     const tokensIn = metrics && num(metrics.input_tokens) !== null ? metrics.input_tokens : stats.tokens_in;
     const tokensOut = metrics && num(metrics.output_tokens) !== null ? metrics.output_tokens : stats.tokens_out;
-    cells($('kpis'), [
+    const kpis = [
       { label: 'Elapsed', value: state.lastId ? clock(elapsed()) : DASH },
       { label: 'Stages', value: done + ' / ' + included.length },
       { label: 'Reports', value: filed + ' / ' + withReport.length },
@@ -320,7 +324,7 @@
       { label: 'Tool calls', value: num(stats.tool_calls) === null ? DASH : String(stats.tool_calls) },
       { label: 'Tokens in', value: kilo(tokensIn, 0) },
       { label: 'Tokens out', value: kilo(tokensOut, 1) }
-    ], '', 'rc-kpi-value');
+    ];
 
     const header = block((state.data || {}).header);
     const verdict = block((state.data || {}).verdict);
@@ -335,7 +339,7 @@
     const dim = market ? null : 'var(--muted)';
     const ohl = market ? [market.open, market.high, market.low].map((v) => fixed(v, 2)).join(' / ') : none;
     const rating = ratingOf(verdict) ? ratingText(ratingOf(verdict)) : null;
-    cells($('band'), [
+    const band = [
       { label: 'Completed close', value: market ? fixed(market.close, 2) : none, color: dim },
       { label: 'Session change', value: market ? signedPct(market.change_pct, 2) : none, color: dim },
       { label: 'Open / high / low', value: ohl, color: dim },
@@ -347,7 +351,14 @@
       { label: 'Audit', value: pendingOr(findings !== null ? plural(findings, 'finding') : auditStatus ? cap(auditStatus) : null),
         color: findings !== null || auditStatus ? null : 'var(--muted)' },
       { label: 'Rating', value: pendingOr(rating), color: rating ? 'var(--accent)' : 'var(--muted)' }
-    ], '', 'rc-band-value');
+    ];
+    return { kpis, band };
+  }
+
+  function renderBands() {
+    const { kpis, band } = bandItems();
+    cells($('kpis'), kpis, '', 'rc-kpi-value');
+    cells($('band'), band, '', 'rc-band-value');
   }
 
   function mapData() {
@@ -603,6 +614,12 @@
     renderReports();
     const button = $('theme-toggle');
     button.textContent = theme() === 'dark' ? 'Light theme' : 'Dark theme';
+    $('download-pdf').disabled = !printReady();
+  }
+
+  // Download PDF needs the finished run and its saved report data.
+  function printReady() {
+    return Boolean(state.data) && !isRunning() && (!state.run || TERMINAL.includes(state.run.status));
   }
 
   // Once a second while running: the clock and the live bars.
@@ -643,9 +660,11 @@
   }
 
   // A link that opens the full report at the anchor (hidden when the run has none).
-  function readLink(anchor, label) {
+  // `named` links carry a section title worth keeping as text in print.
+  function readLink(anchor, label, named) {
     if (!anchor) return null;
-    return h('button', { type: 'button', class: 'rc-link', 'data-anchor': anchor, text: label || 'Open in full report' });
+    return h('button', { type: 'button', class: 'rc-link rc-goto' + (named ? ' rc-goto-named' : ''), 'data-anchor': anchor,
+      text: label || 'Open in full report' });
   }
 
   // A panel: its heading, then the renderer's content, or the unavailable reason in place.
@@ -677,9 +696,10 @@
     ]);
   }
 
+  // data-figure marks every drawing, so print can swap it for one image.
   function figure(name, data) {
     const svg = F[name](data, theme());
-    return h('div', { class: 'rc-fig' }, [svg]);
+    return h('div', { class: 'rc-fig', 'data-figure': name }, [svg]);
   }
 
   // ---- tear sheet
@@ -946,6 +966,16 @@
     ];
   }
 
+  // Print has no inspector to click: every source code is listed instead.
+  function sourceTable(ctx) {
+    return [table(ctx.sources.map((r) => ({ cells: [{ class: 'rc-l rc-mono', text: r.code }, { class: 'rc-l', text: cap(r.kind) },
+      { class: 'rc-l rc-w', text: human(r.label) || DASH }, { class: 'rc-l', text: r.period || '' },
+      { class: 'rc-l rc-w rc-wrap', text: [r.locator, r.source_id].filter(Boolean).join(', ') }] })),
+    [{ class: 'rc-l', text: 'Code' }, { class: 'rc-l', text: 'Kind' }, { class: 'rc-l', text: 'Reference' },
+      { class: 'rc-l', text: 'Period' }, { class: 'rc-l', text: 'Locator and source' }]),
+    note('Each code traces a figure on the tear sheet to its filing or price source.')];
+  }
+
   const SHEET_PANELS = {
     price_history: sheetPrice,
     quarterly: sheetQuarterly,
@@ -983,8 +1013,10 @@
       panel('Management guidance', 4, s.guidance, draw('guidance')),
       panel('Valuation history', 4, s.valuation_history, draw('valuation_history')),
       panel('Technicals', 4, s.technicals, draw('technicals')),
-      panel('Reconsideration conditions', 12, s.conditions, draw('conditions'))
+      panel('Reconsideration conditions', 12, s.conditions, draw('conditions')),
+      ctx.print ? panel('Sources', 12, s.sources, () => sourceTable(ctx), 'Sources') : null
     ]);
+    if (ctx.print) return [reviewBanner(ctx.verdict), h('div', { class: 'rc-sheet' }, [h('div', { class: 'rc-sheet-main' }, [grid])])];
     const side = h('aside', { class: 'rc-side-panel', 'aria-label': 'Source inspector', 'aria-live': 'polite' }, [
       h('h2', { text: 'Source inspector' }),
       ...(block(s.sources) ? sheetSources(s.sources, ctx) : [unavailable(s.sources ? s.sources.reason : 'This block was not saved with the report.')])
@@ -1014,7 +1046,7 @@
       return [h('p', { class: 'rc-note-label', text: 'Points from the model-written summary, unvalidated, with the sections they draw on.' }),
         ...items.map((item) => h('div', { class: 'rc-committee' }, [
           h('span', { text: item.text }),
-          h('span', { class: 'rc-committee-links' }, (item.sections || []).map((s) => readLink(s.anchor, s.title.replace(/^[IVX]+\.\s*/, ''))))
+          h('span', { class: 'rc-committee-links' }, (item.sections || []).map((s) => readLink(s.anchor, s.title.replace(/^[IVX]+\.\s*/, ''), true)))
         ]))];
     }
     return items.map((item) => h('div', { class: 'rc-committee rc-committee-3' }, [
@@ -1367,6 +1399,91 @@
   }
 
 
+  // ---- print -----------------------------------------------------------------
+
+  // The finished Run monitor for print: totals, band, feeds, the process map
+  // and the stage ledger as whole drawings, then every message and tool call.
+  function renderRunPrint() {
+    const { kpis, band } = bandItems();
+    const row = (items, cls, valueCls) => h('section', { class: cls }, items.map((item) => h('div', {}, [
+      h('div', { class: 'rc-label', text: item.label }),
+      h('div', { class: valueCls, text: item.value, style: item.color ? 'color: ' + item.color : null })
+    ])));
+    const map = Object.assign(mapData(), { interactive: false, selected: null });
+    const ledger = {
+      columns: true, now: elapsed(), label: 'Stage timeline: one bar per stage on a shared minute axis',
+      rows: state.included.map((id) => {
+        const spec = BY_ID[id];
+        const s = state.stages[id] || { status: 'queued', seconds: 0, segments: [], open: null };
+        return { id, label: spec.label, tier: TIER[spec.tier], result: result(id), segments: s.segments,
+          open: s.status === 'running' ? s.open : null, muted: s.status === 'queued',
+          time: s.status === 'done' ? '✓ (' + mss(s.seconds) + ')' : STATE_TEXT[s.status] || '' };
+      })
+    };
+    const feeds = FEEDS.filter((name) => name !== 'Other' || state.feeds[name]).map((name) => {
+      const f = state.feeds[name] || { calls: 0, errors: 0 };
+      return { cells: [{ class: 'rc-l', text: name }, f.calls ? plural(f.calls, 'call') : 'No calls',
+        f.errors ? f.errors + ' failed' : f.calls ? 'OK' : DASH] };
+    });
+    const log = state.log.map((l) => ({ cells: [{ class: 'rc-l rc-mono', text: logTime(l.t) },
+      { class: 'rc-l', text: l.type }, { class: 'rc-l rc-w rc-wrap', text: l.text }] }));
+    const drawing = (name, data, title) => h('section', { class: 'rc-p rc-print-full', 'aria-label': title }, [
+      h('h2', { text: title }), h('div', { class: 'rc-fig', 'data-figure': name }, [F[name](data, theme())])]);
+    return [
+      h('div', { class: 'rc-bands' }, [row(kpis, 'rc-kpis', 'rc-kpi-value'), row(band, 'rc-band', 'rc-band-value')]),
+      h('section', { class: 'rc-p', 'aria-label': 'Data feeds' }, [h('h2', { text: 'Data feeds' }),
+        table(feeds, [{ class: 'rc-l', text: 'Feed' }, 'Retrieved', 'Status'])]),
+      drawing('process-map', map, 'Process map'),
+      drawing('stage-timeline', ledger, 'Stage timeline'),
+      h('section', { class: 'rc-p rc-print-split', 'aria-label': 'Messages and tools' }, [
+        h('h2', { text: 'Messages and tools: ' + state.log.length + (state.log.length === 1 ? ' entry' : ' entries') + ', oldest first' }),
+        table(log, [{ class: 'rc-l', text: 'Time' }, { class: 'rc-l', text: 'Type' }, { class: 'rc-l', text: 'Message' }]),
+        note((startMs() === null ? 'Times since the start of the run. ' : '') + 'Model text unvalidated.')])
+    ];
+  }
+
+  const TAB_TITLES = { run: 'Run monitor', sheet: 'Tear sheet', note: 'Research note', record: 'Audit record', full: 'Full report' };
+
+  // One tab drawn for print with the same renderers as the screen, in `tabTheme`.
+  // Returns a detached element: the tab title, then its modules.
+  function renderTab(tab, tabTheme) {
+    const before = themeOverride;
+    themeOverride = tabTheme || null;
+    try {
+      const ctx = Object.assign(reportContext(state.data || {}), { print: true });
+      const views = { run: renderRunPrint, sheet: renderSheet, note: renderNote, record: renderRecord,
+        full: (c) => [reviewBanner(c.verdict)] };
+      const nodes = views[tab] ? views[tab](ctx) : [];
+      return h('section', { class: 'rc-print-tab rc-print-' + tab, 'data-theme': tabTheme || theme(), 'aria-label': TAB_TITLES[tab] },
+        [h('h1', { text: TAB_TITLES[tab] || tab }), ...nodes.filter(Boolean)]);
+    } finally {
+      themeOverride = before;
+    }
+  }
+
+  // Values for the print cover and the running footer.
+  function printInfo() {
+    const data = state.data || {};
+    const header = block(data.header) || {};
+    const verdict = block(data.verdict) || {};
+    const publication = block((block(data.audit_record) || {}).publication) || {};
+    return {
+      product: header.product || state.product || $('product').textContent,
+      ticker: header.ticker || state.info.ticker || '',
+      company: header.company && header.company !== header.ticker ? header.company : '',
+      date: header.as_of || state.info.analysis_date || '',
+      rating: verdict.rating ? ratingText(verdict.rating) : '',
+      definition: verdict.definition || '',
+      review: Boolean(verdict.review),
+      horizon: verdict.horizon || '',
+      trader: verdict.trader_action ? cap(verdict.trader_action) : '',
+      decision: publication.decision_id || (state.run && state.run.decision_id) || '',
+      published: publication.published_at ? utc(publication.published_at) : ''
+    };
+  }
+
+  function setPrinting(on) { printing = Boolean(on); if (!printing) renderHeader(); }
+
   // ---- data and connection -------------------------------------------------
 
   function loadData(tries) {
@@ -1480,6 +1597,10 @@
     render,
     showTab,
     openReportAt,
+    renderTab,
+    printReady,
+    printInfo,
+    setPrinting,
     get state() { return state; },
     reset() { state = freshState(); render(); }
   };

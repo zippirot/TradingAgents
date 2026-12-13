@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Run console</title>
 <link rel="stylesheet" href="/static/console.css">
+<link rel="stylesheet" href="/static/print.css">
 <script>
   // Apply the saved theme before the page paints.
   (function () {
@@ -19,6 +20,7 @@
 <script src="/static/stages.js" defer></script>
 <script src="/static/figures.js" defer></script>
 <script src="/static/console.js" defer></script>
+<script src="/static/print.js" defer></script>
 </head>
 <body>
 <header class="rc-header">
@@ -33,6 +35,7 @@
       <button type="button" data-tab="full" aria-pressed="false">Full report</button>
       <button type="button" data-tab="record" aria-pressed="false">Audit record</button>
     </nav>
+    <button type="button" id="download-pdf" class="rc-btn" disabled title="Available once the run has finished and its report is saved">Download PDF</button>
     <button type="button" id="theme-toggle" class="rc-btn">Light theme</button>
   </div>
 </header>
