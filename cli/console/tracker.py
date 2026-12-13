@@ -104,11 +104,12 @@ class StageTracker:
     """Feeds an EventLog from ``on_task``, ``on_stream`` and ``on_stats``.
 
     ``research_rounds`` and ``risk_rounds`` are the configured
-    ``max_debate_rounds`` and ``max_risk_discuss_rounds``.
+    ``max_debate_rounds`` and ``max_risk_discuss_rounds``. ``run_info`` (what
+    is being analyzed and with which settings) is added to the first ``run`` event.
     """
 
     def __init__(self, log: EventLog, selected_analysts: list[str], resumed: bool = False,
-                 research_rounds: int = 1, risk_rounds: int = 1):
+                 research_rounds: int = 1, risk_rounds: int = 1, run_info: dict | None = None):
         self.log = log
         self.resumed = resumed
         self._rounds = {"research": max(1, research_rounds), "risk": max(1, risk_rounds)}
@@ -123,7 +124,7 @@ class StageTracker:
         self._counts = {"research": 0, "risk": 0}
         self._first_state = True
         self._last_stats = None
-        self.log.append("run", {"status": "running", "stages": list(self.stage_ids)})
+        self.log.append("run", {**(run_info or {}), "status": "running", "stages": list(self.stage_ids)})
 
     # ---- helpers
 

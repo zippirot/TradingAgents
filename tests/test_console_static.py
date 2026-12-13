@@ -16,6 +16,7 @@ import pytest
 
 from cli.console import tracker
 from cli.console.tracker import FEEDS, OTHER_FEED, STAGES
+from cli.display import MessageBuffer
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "cli" / "console" / "static"
@@ -112,6 +113,9 @@ def test_stage_and_feed_tables_mirror_the_tracker():
     assert stages == expected
     feeds = _json_after(text, "window.CONSOLE_FEEDS")
     assert feeds == list(dict.fromkeys(FEEDS.values())) + [OTHER_FEED]
+    reports = _json_after(text, "window.CONSOLE_REPORTS")
+    assert reports == list(MessageBuffer.REPORT_SECTIONS)
+    assert set(reports) <= {s["section"] for s in stages}   # each report belongs to a stage
 
 
 def test_theme_tokens_match_the_approved_values_in_css_and_figures():

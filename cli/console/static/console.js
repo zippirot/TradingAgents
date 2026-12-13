@@ -4,6 +4,7 @@
 
   const STAGES = window.CONSOLE_STAGES || [];
   const FEEDS = window.CONSOLE_FEEDS || [];
+  const REPORTS = window.CONSOLE_REPORTS || [];
   const F = window.FIGURES;
   const BY_ID = {};
   STAGES.forEach((s) => { BY_ID[s.id] = s; });
@@ -23,7 +24,7 @@
     return {
       included: STAGES.map((s) => s.id), stages: {}, rounds: {}, log: [], feeds: {},
       stats: null, run: null, reports: new Set(), lastId: 0, lastT: 0, recvAt: 0,
-      latestAgent: null, current: null, picked: null, data: null, product: null,
+      latestAgent: null, current: null, picked: null, data: null, product: null, info: {},
       connection: 'connecting'
     };
   }
@@ -106,6 +107,7 @@
       case 'run':
         if (d.status === 'running') {
           if (Array.isArray(d.stages)) state.included = d.stages.filter((id) => BY_ID[id]);
+          state.info = d;  // ticker, analysis date, start time and settings, when the run sent them
           addLog(t, 'System', 'Run started');
         } else if (d.status === 'complete') {
           addLog(t, 'System', d.decision_id ? 'Run complete. Published decision ' + d.decision_id : 'Run complete');
@@ -250,11 +252,14 @@
     const header = block((state.data || {}).header);
     const product = (header && header.product) || state.product;
     if (product) $('product').textContent = product;
-    $('ticker').textContent = (header && header.ticker) || DASH;
-    const company = header && header.company && header.company !== header.ticker ? header.company : '';
-    $('company').textContent = company;
-    $('as-of').textContent = 'As of ' + ((header && header.as_of) || DASH);
-    document.title = (header && header.ticker ? header.ticker + ' ' : '') + 'Run console';
+    // The saved report data wins; during a run, the run's own start event.
+    const info = state.info;
+    const ticker = (header && header.ticker) || info.ticker;
+    const name = (header && header.company) || info.company;
+    $('ticker').textContent = ticker || DASH;
+    $('company').textContent = name && name !== ticker ? name : '';
+    $('as-of').textContent = 'As of ' + ((header && header.as_of) || info.analysis_date || DASH);
+    document.title = (ticker ? ticker + ' ' : '') + 'Run console';
   }
 
   function cells(target, items, cls, valueCls) {
@@ -268,8 +273,9 @@
     const stats = state.stats || {};
     const included = state.included;
     const done = included.filter((id) => finishedStatus(statusOf(id))).length;
-    const withReport = included.filter((id) => BY_ID[id].section);
-    const filed = withReport.filter((id) => state.reports.has(BY_ID[id].section)).length;
+    // The decision reports the CLI counts, for the stages in this run.
+    const withReport = REPORTS.filter((section) => STAGES.some((s) => s.section === section && included.includes(s.id)));
+    const filed = withReport.filter((section) => state.reports.has(section)).length;
     const metrics = block(((state.data || {}).audit_record || {}).metrics);
     // After the run, prefer the saved run metrics; live, the running totals.
     const calls = metrics && num(metrics.model_calls) !== null ? metrics.model_calls : stats.llm_calls;
@@ -477,16 +483,31 @@
     renderTimeline();
   }
 
+  // Wall-clock time of event time 0, when the run sent it.
+  function startMs() {
+    const ms = state.info.started_at ? Date.parse(state.info.started_at) : NaN;
+    return isFinite(ms) ? ms : null;
+  }
+
+  // HH:MM:SS from the run's start time; time since start without it.
+  function logTime(t) {
+    const start = startMs();
+    if (start === null) return clock(t);
+    const at = new Date(start + t * 1000);
+    const p = (n) => String(n).padStart(2, '0');
+    return p(at.getHours()) + ':' + p(at.getMinutes()) + ':' + p(at.getSeconds());
+  }
+
   function renderLog() {
     const entries = state.log.slice(-LOG_SHOWN).reverse();
     $('log').replaceChildren(...entries.map((l) => h('div', {}, [
-      h('span', { class: 'rc-muted', text: clock(l.t) }),
+      h('span', { class: 'rc-muted', text: logTime(l.t) }),
       h('span', { style: 'color: ' + (TYPE_COLOR[l.type] || 'var(--muted)'), text: l.type }),
       h('span', { text: l.text })
     ])));
     const shown = state.log.length > LOG_SHOWN ? ', newest ' + LOG_SHOWN + ' shown' : '';
     $('log-count').textContent = 'Newest first, ' + state.log.length + (state.log.length === 1 ? ' entry' : ' entries') +
-      shown + '. Times since start; model text unvalidated.';
+      shown + (startMs() === null ? '. Times since start' : '') + '. Model text unvalidated.';
   }
 
   function renderFooter() {
@@ -504,20 +525,25 @@
     status.textContent = text;
     status.style.color = color;
 
+    // The saved configuration wins; during a run, the run's own start event.
     const config = block(((state.data || {}).audit_record || {}).configuration) || {};
+    const info = state.info;
     const provider = (p) => PROVIDERS[String(p || '').toLowerCase()] || p;
-    $('f-deep').textContent = config.deep_think_llm || DASH;
-    $('f-quick').textContent = config.quick_think_llm || DASH;
-    const deepP = config.deep_think_provider || config.llm_provider;
-    const quickP = config.quick_think_provider || config.llm_provider;
+    $('f-deep').textContent = config.deep_think_llm || info.deep_model || DASH;
+    $('f-quick').textContent = config.quick_think_llm || info.quick_model || DASH;
+    const deepP = config.deep_think_provider || config.llm_provider || info.deep_provider || info.provider;
+    const quickP = config.quick_think_provider || config.llm_provider || info.quick_provider || info.provider;
     $('f-provider').textContent = !deepP && !quickP ? DASH
       : deepP === quickP || !quickP || !deepP ? provider(deepP || quickP)
         : provider(deepP) + ' (deep), ' + provider(quickP) + ' (quick)';
-    const research = num(config.max_debate_rounds) ?? (state.rounds.research ? state.rounds.research.of : null);
-    const risk = num(config.max_risk_discuss_rounds) ?? (state.rounds.risk ? state.rounds.risk.of : null);
+    const research = num(config.max_debate_rounds) ?? num(info.research_rounds) ??
+      (state.rounds.research ? state.rounds.research.of : null);
+    const risk = num(config.max_risk_discuss_rounds) ?? num(info.risk_rounds) ??
+      (state.rounds.risk ? state.rounds.risk.of : null);
     $('f-rounds').textContent = research === null && risk === null ? DASH
       : (research ?? DASH) + ' research, ' + (risk ?? DASH) + ' risk';
-    const vendors = config.data_vendors && typeof config.data_vendors === 'object' ? config.data_vendors : null;
+    const source = config.data_vendors || info.data_vendors;
+    const vendors = source && typeof source === 'object' ? source : null;
     const names = [];
     if (vendors) {
       Object.values(vendors).forEach((v) => String(v || '').split(',').forEach((part) => {
@@ -528,7 +554,7 @@
       }));
     }
     $('f-data').textContent = names.length ? names.join(', ') : DASH;
-    $('f-build').textContent = config.version || DASH;
+    $('f-build').textContent = config.version || info.version || DASH;
   }
 
   function render() {

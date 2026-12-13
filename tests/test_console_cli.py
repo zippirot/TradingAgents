@@ -61,6 +61,8 @@ def test_web_run_saves_report_with_html_and_console_files(monkeypatch, tmp_path,
     assert (folder / "console_data.json").is_file()
     events = [json.loads(line) for line in (folder / "console_events.jsonl").read_text().splitlines()]
     assert events[0]["data"]["status"] == "running"
+    assert events[0]["data"]["ticker"] == "NVDA" and events[0]["data"]["analysis_date"] == "2026-01-10"
+    assert events[0]["data"]["started_at"] and events[0]["data"]["analysts"] == ["market"]
     assert any(e["kind"] == "run" and e["data"]["status"] == "complete" for e in events)
     assert fake.task_hooks and fake.task_hooks[0] is not None
     assert web_env and web_env[0].startswith("http://127.0.0.1:")
@@ -187,3 +189,28 @@ def test_port_in_use_exits_with_a_plain_message(monkeypatch, tmp_path, web_env, 
         with pytest.raises(typer.Exit):
             _run_cli_web(monkeypatch, tmp_path, _WebGraph(tmp_path), port=taken.getsockname()[1])
     assert "is not available" in capsys.readouterr().out
+
+
+def test_run_info_carries_selections_and_settings_without_fetching():
+    import datetime
+
+    import tradingagents
+
+    config = {"llm_provider": "openrouter", "deep_think_llm": "deep-x", "quick_think_llm": "quick-y",
+              "quick_think_provider": "openai", "max_debate_rounds": 3, "max_risk_discuss_rounds": 2,
+              "data_vendors": {"core_stock_apis": "yfinance", "fundamental_data": "sec_edgar,yfinance"},
+              "backend_url": "https://user:secret@example.invalid"}
+    session = web.WebSession({"ticker": "DOCN", "analysis_date": "2026-11-13"}, config, None,
+                             ["market", "news"])
+    info = session.run_info()
+    assert info == {
+        "ticker": "DOCN", "analysis_date": "2026-11-13", "started_at": info["started_at"],
+        "deep_model": "deep-x", "quick_model": "quick-y", "provider": "openrouter",
+        "deep_provider": "openrouter", "quick_provider": "openai",
+        "research_rounds": 3, "risk_rounds": 2, "analysts": ["market", "news"],
+        "data_vendors": {"core_stock_apis": "yfinance", "fundamental_data": "sec_edgar,yfinance"},
+        "version": tradingagents.__version__,
+    }
+    started = datetime.datetime.fromisoformat(info["started_at"])
+    assert started.tzinfo is not None
+    assert "secret" not in json.dumps(info)   # no endpoints or credentials

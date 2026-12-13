@@ -181,3 +181,11 @@ def test_since_and_wait_return_only_newer_events():
     assert [e["kind"] for e in got] == ["c"]
     log.close()
     assert log.wait(3, 5) == []
+
+
+def test_run_info_is_added_to_the_first_run_event():
+    _clock, log, _tr = make(run_info={"ticker": "DOCN", "status": "ignored", "stages": ["x"]})
+    first = log.since(0)[0]
+    assert first["kind"] == "run"
+    assert first["data"]["ticker"] == "DOCN"
+    assert first["data"]["status"] == "running" and first["data"]["stages"][0] == "src"

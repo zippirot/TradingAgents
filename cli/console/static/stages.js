@@ -1,4 +1,5 @@
-// Mirror of cli/console/tracker.py STAGES (with each stage's report section) and FEEDS.
+// Mirror of cli/console/tracker.py STAGES (with each stage's report section) and FEEDS,
+// and of cli/display.py MessageBuffer.REPORT_SECTIONS (the decision reports the CLI counts).
 // tests/test_console_static.py fails if this drifts from the tracker; regenerate from it.
 window.CONSOLE_STAGES = [
   {"id": "src", "label": "Source acquisition", "short": "Sources", "tier": "none", "group": null, "section": null},
@@ -20,3 +21,4 @@ window.CONSOLE_STAGES = [
   {"id": "rep", "label": "Report publication", "short": "Report", "tier": "none", "group": "decision", "section": null}
 ];
 window.CONSOLE_FEEDS = ["SEC EDGAR filings", "Yahoo Finance prices", "Independent news", "FRED macro", "Polymarket", "Other"];
+window.CONSOLE_REPORTS = ["market_report", "sentiment_report", "news_report", "fundamentals_report", "investment_plan", "trader_investment_plan", "final_trade_decision"];

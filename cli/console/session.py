@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime
 import threading
 import time
 import webbrowser
@@ -49,6 +50,7 @@ class WebSession:
         self.stats_handler = stats_handler
         self.analysts = list(selected_analysts or [])
         self.log = EventLog()
+        self.started_at = datetime.datetime.now().astimezone()  # wall clock of event time 0
         self.server = ConsoleServer(self.log, STATIC_DIR, port=port)
         self.tracker: StageTracker | None = None
         self.url: str | None = None
@@ -65,9 +67,35 @@ class WebSession:
         self.tracker = StageTracker(
             self.log, self.analysts, resumed=resumed,
             research_rounds=self.config.get("max_debate_rounds", 1),
-            risk_rounds=self.config.get("max_risk_discuss_rounds", 1))
+            risk_rounds=self.config.get("max_risk_discuss_rounds", 1),
+            run_info=self.run_info())
         threading.Thread(target=self._post_stats, daemon=True).start()
         return self.url
+
+    def run_info(self) -> dict:
+        """What the run analyzes and with which settings, from the selections and config only.
+
+        The issuer's company name is not part of the selections, so it is left out.
+        """
+        import tradingagents
+
+        cfg = self.config
+        provider = cfg.get("llm_provider")
+        return {
+            "ticker": self.selections.get("ticker"),
+            "analysis_date": str(self.selections.get("analysis_date") or "") or None,
+            "started_at": self.started_at.isoformat(timespec="seconds"),
+            "deep_model": cfg.get("deep_think_llm"),
+            "quick_model": cfg.get("quick_think_llm"),
+            "provider": provider,
+            "deep_provider": cfg.get("deep_think_provider") or provider,
+            "quick_provider": cfg.get("quick_think_provider") or provider,
+            "research_rounds": cfg.get("max_debate_rounds"),
+            "risk_rounds": cfg.get("max_risk_discuss_rounds"),
+            "analysts": list(self.analysts),
+            "data_vendors": dict(cfg.get("data_vendors") or {}),
+            "version": tradingagents.__version__,
+        }
 
     def _post_stats(self) -> None:
         while not self._stop_stats.wait(1.0):
