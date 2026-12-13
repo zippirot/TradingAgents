@@ -1,5 +1,6 @@
 import sys
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -72,6 +73,11 @@ def analyze(
         None, "--html/--no-html",
         help="Save the report as one HTML page too, complete_report.html, without asking (default: yes)",
     ),
+    web: bool = typer.Option(
+        False, "--web",
+        help="Show the run in a live console in your browser (served on this computer only).",
+    ),
+    port: int = typer.Option(0, "--port", help="Port for the --web console; default picks a free one."),
 ):
     """Run an analysis. This is what a bare `tradingagents` does.
 
@@ -98,7 +104,8 @@ def analyze(
         flags = {"ticker": ticker, "date": date, "analysts": analysts, "save": save, "show": show, "html": html}
         if ground_truth_audit is not None:
             flags["ground_truth_audit"] = ground_truth_audit
-        run_analysis(checkpoint=checkpoint, portfolio=portfolio_context, flags=flags)
+        extra = {"web": True, "port": port} if web else {}
+        run_analysis(checkpoint=checkpoint, portfolio=portfolio_context, flags=flags, **extra)
     except _NO_CONSOLE_ERRORS:
         # A terminal with no console buffer cannot host the interactive prompts.
         # Emit one actionable line on stderr instead of a prompt_toolkit
@@ -109,6 +116,21 @@ def analyze(
             "rather than a piped or embedded terminal.",
             err=True,
         )
+        raise typer.Exit(code=1) from None
+
+
+@app.command(name="console")
+def console_command(
+    path: Annotated[Path, typer.Argument(help="A saved report folder (the one holding console_data.json)")],
+    port: Annotated[int, typer.Option("--port", help="Port to serve on; default picks a free one.")] = 0,
+):
+    """Reopen a saved run's console in your browser."""
+    from cli.console.session import serve_saved
+
+    try:
+        serve_saved(path, port, lambda text: console.print(escape(text)))
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(code=1) from None
 
 
