@@ -127,7 +127,7 @@ def test_not_resumed_run_does_not_mark_resumed():
     _, log, tr = make()
     tr.on_stream([], {"market_report": "m"})
     assert stages_of(log, "mkt") == []
-    assert of_kind(log, "report") == [{"section": "market_report"}]
+    assert of_kind(log, "report") == [{"section": "market_report", "stage": "mkt", "text": "m"}]
 
 
 def test_stats_events_carry_handler_totals():
@@ -164,7 +164,7 @@ def test_eventlog_jsonl_round_trip(tmp_path):
     log.write_jsonl(path)
     again = EventLog.read_jsonl(path)
     assert again.since(0) == log.since(0)
-    assert again.append("x", {}) == 3
+    assert again.closed and again.append("x", {}) is None   # a saved run is read-only
 
 
 def test_since_and_wait_return_only_newer_events():
@@ -214,3 +214,65 @@ def test_band_evidence_prefers_decision_context_coverage():
     tr.on_stream([], {"decision_context": {"coverage": {"status": "limited", "counts": {"pass": 20, "fail": 0}}},
                       "evidence_quality": {"status": "limited", "checks": []}})
     assert of_kind(log, "band") == [{"evidence": {"status": "limited", "counts": {"pass": 20, "fail": 0}}}]
+
+
+def test_append_after_close_is_dropped_without_error(tmp_path):
+    log = EventLog()
+    log.append("run", {"status": "running"})
+    log.close()
+    assert log.append("market", {"close": 1.0}) is None
+    assert [e["kind"] for e in log.since(0)] == ["run"]
+    log.write_jsonl(tmp_path / "e.jsonl")
+    assert "market" not in (tmp_path / "e.jsonl").read_text(encoding="utf-8")
+
+
+def test_write_jsonl_survives_a_value_json_cannot_encode(tmp_path):
+    import datetime
+
+    log = EventLog()
+    log.append("tool", {"name": "x", "args": {"when": datetime.date(2026, 11, 13), "raw": b"\x00"}})
+    log.write_jsonl(tmp_path / "e.jsonl")
+    back = EventLog.read_jsonl(tmp_path / "e.jsonl").since(0)
+    assert back[0]["data"]["args"]["when"] == "2026-11-13"
+
+
+def test_report_event_carries_the_stage_text_as_streamed():
+    _, log, tr = make()
+    tr.on_stream([], {"market_report": "  Market view  "})
+    tr.on_stream([], {"market_report": "  Market view  "})   # unchanged: no new event
+    assert of_kind(log, "report") == [{"section": "market_report", "stage": "mkt", "text": "Market view"}]
+
+
+def test_debate_report_events_carry_each_sides_latest_turn():
+    _, log, tr = make()
+    tr.on_stream([], {"investment_debate_state": {"bull_history": "\nBull Analyst: one", "bear_history": ""}})
+    tr.on_stream([], {"investment_debate_state": {"bull_history": "\nBull Analyst: one",
+                                                  "bear_history": "\nBear Analyst: two"}})
+    tr.on_stream([], {"investment_debate_state": {"bull_history": "\nBull Analyst: one\nBull Analyst: three",
+                                                  "bear_history": "\nBear Analyst: two"}})
+    assert [(d["stage"], d["text"]) for d in of_kind(log, "report")] == [
+        ("bul", "Bull Analyst: one"), ("ber", "Bear Analyst: two"), ("bul", "Bull Analyst: three")]
+
+
+def test_long_report_text_is_capped_and_marked_truncated():
+    from cli.console.tracker import REPORT_TEXT_LIMIT
+
+    _, log, tr = make()
+    tr.on_stream([], {"news_report": "x" * (REPORT_TEXT_LIMIT + 50)})
+    (event,) = of_kind(log, "report")
+    assert len(event["text"]) == REPORT_TEXT_LIMIT and event["truncated"] is True
+
+
+def test_non_text_section_is_filed_once_without_text():
+    _, log, tr = make()
+    tr.on_stream([], {"advisory_audit": {"status": "complete"}})
+    tr.on_stream([], {"advisory_audit": {"status": "complete", "more": 1}})
+    assert of_kind(log, "report") == [{"section": "advisory_audit", "stage": "aud"}]
+
+
+def test_sentiment_prefetch_tools_map_to_their_feeds():
+    from cli.console.tracker import feed_for
+
+    assert feed_for("prefetched_stocktwits") == "StockTwits, Reddit"
+    assert feed_for("prefetched_reddit") == "StockTwits, Reddit"
+    assert feed_for("prefetched_news") == "Independent news"

@@ -26,8 +26,11 @@ class EventLog:
         """Seconds since the log started."""
         return self._clock() - self._started
 
-    def append(self, kind: str, data: dict) -> int:
+    def append(self, kind: str, data: dict) -> int | None:
+        """Add an event; once the log is closed, late events are dropped (returns None)."""
         with self._cond:
+            if self._closed:
+                return None
             event = {"id": len(self._events) + 1, "t": round(self.now(), 3),
                      "kind": kind, "data": data}
             self._events.append(event)
@@ -63,7 +66,7 @@ class EventLog:
 
     def write_jsonl(self, path: Path) -> None:
         with self._cond:
-            lines = [json.dumps(event, ensure_ascii=False) for event in self._events]
+            lines = [json.dumps(event, ensure_ascii=False, default=str) for event in self._events]
         Path(path).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
     @classmethod

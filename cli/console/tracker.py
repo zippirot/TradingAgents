@@ -82,14 +82,27 @@ FEEDS: dict[str, str] = {
     "get_verified_market_snapshot": "Yahoo Finance prices",
     "get_news": "Independent news",
     "get_global_news": "Independent news",
+    "prefetched_news": "Independent news",
+    "prefetched_stocktwits": "StockTwits, Reddit",
+    "prefetched_reddit": "StockTwits, Reddit",
     "get_macro_indicators": "FRED macro",
     "get_prediction_markets": "Polymarket",
 }
 OTHER_FEED = "Other"
 
+# Longest stage text carried in one ``report`` event; the Full report has the rest.
+REPORT_TEXT_LIMIT = 20_000
+TRUNCATED_NOTE = "(truncated; full text in the Full report)"
+
 
 def feed_for(tool_name: str) -> str:
     return FEEDS.get(tool_name, OTHER_FEED)
+
+
+def _clip_report(text: str) -> tuple[str, bool]:
+    if len(text) <= REPORT_TEXT_LIMIT:
+        return text, False
+    return text[:REPORT_TEXT_LIMIT], True
 
 
 def _section(state, stage_id):
@@ -120,7 +133,7 @@ class StageTracker:
         self._open: dict[str, float] = {}
         self._segments: dict[str, list[tuple[float, float]]] = {i: [] for i in self.stage_ids}
         self._seen_messages: set = set()
-        self._reported: set[str] = set()
+        self._reported: dict[str, object] = {}   # stage -> section value last sent
         self._counts = {"research": 0, "risk": 0}
         self._first_state = True
         self._last_stats = None
@@ -211,10 +224,8 @@ class StageTracker:
             if self.resumed:
                 self._mark_resumed(state)
         for sid in self.stage_ids:
-            if sid in _SECTIONS and sid not in self._reported and _section(state, sid):
-                self._reported.add(sid)
-                key, inner = _SECTIONS[sid]
-                self.log.append("report", {"section": inner or key})
+            if sid in _SECTIONS:
+                self._report(sid, _section(state, sid))
         self._band(state)
         for debate, key, per_round in (("research", "investment_debate_state", 2),
                                        ("risk", "risk_debate_state", 3)):
@@ -225,6 +236,32 @@ class StageTracker:
                 of = self._rounds[debate]
                 self.log.append("round", {"debate": debate,
                                           "round": min(math.ceil(count / per_round), of), "of": of})
+
+    def _report(self, sid, value):
+        """A ``report`` event each time a stage's section is filed or grows, with its text as streamed.
+
+        Debate histories accumulate; the event carries that side's latest turn.
+        Non-text sections (the advisory audit) are sent once, without text.
+        """
+        if not value:
+            return
+        previous = self._reported.get(sid)
+        if value == previous or (previous is not None and not isinstance(value, str)):
+            return
+        self._reported[sid] = value
+        key, inner = _SECTIONS[sid]
+        data = {"section": inner or key, "stage": sid}
+        if isinstance(value, str):
+            text = value
+            if inner is not None and isinstance(previous, str) and value.startswith(previous):
+                text = value[len(previous):]   # the turn this side just added
+            text, truncated = _clip_report(text.strip())
+            if not text:
+                return
+            data["text"] = text
+            if truncated:
+                data["truncated"] = True
+        self.log.append("report", data)
 
     def _send_band(self, key, value):
         self._band_sent.add(key)

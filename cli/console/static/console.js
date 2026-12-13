@@ -25,7 +25,7 @@
     return {
       included: STAGES.map((s) => s.id), stages: {}, rounds: {}, log: [], feeds: {},
       stats: null, run: null, reports: new Set(), lastId: 0, lastT: 0, recvAt: 0,
-      latestAgent: null, current: null, picked: null, data: null, product: null, info: {}, live: {},
+      latestAgent: null, stageText: {}, current: null, picked: null, data: null, product: null, info: {}, live: {},
       connection: 'connecting'
     };
   }
@@ -161,10 +161,15 @@
         addLog(t, 'Error', (d.name || 'A tool') + ' returned an error');
         break;
       }
-      case 'report':
+      case 'report': {
+        // Older saved runs carry only the section name; find its stage from it.
+        const spec = BY_ID[d.stage] || STAGES.find((s) => s.section === d.section);
+        const again = state.reports.has(d.section);
         state.reports.add(d.section);
-        addLog(t, 'Report', 'Filed ' + d.section);
+        if (spec && typeof d.text === 'string') state.stageText[spec.id] = { text: d.text, truncated: !!d.truncated };
+        addLog(t, 'Report', (again ? 'New turn from ' : 'Filed: ') + (spec ? spec.label : d.section));
         break;
+      }
       case 'stats':
         state.stats = d;
         break;
@@ -445,7 +450,7 @@
     } else {
       head = st === 'between' ? 'Waiting for the other side’s turn' : 'Working';
       body = 'Written turns appear whole, when each is finished.';
-      if (state.latestAgent) {
+      if (state.latestAgent && !state.stageText[id]) {
         body = clip(state.latestAgent, 420);
         note = 'Latest model text in the run, unvalidated. Written turns appear whole, when each is finished.';
       }
@@ -455,9 +460,37 @@
     $('sel-head').textContent = head;
     $('sel-body').textContent = body;
     $('sel-note').textContent = note;
+    renderStageText(id, st);
     const read = $('sel-read');
     read.hidden = !(anchor && st === 'done');
     read.dataset.anchor = anchor || '';
+  }
+
+  // The selected stage's own text as streamed: its report section, or for a
+  // debate side its latest turn. Rewritten only when it changes, so a reader's
+  // scroll position holds while the run goes on.
+  function renderStageText(id, st) {
+    const box = $('sel-text');
+    const entry = st !== 'queued' ? state.stageText[id] : null;
+    const isTurn = Object.values(LOOPS).some((m) => m.includes(id));
+    const value = entry ? entry.text + (entry.truncated ? '\n\n(truncated; full text in the Full report)' : '') : '';
+    $('sel-text-wrap').hidden = !entry;
+    $('sel-text-label').textContent = entry ? (isTurn ? 'Latest turn' : 'Report section') + ', model text, unvalidated' : '';
+    if (box.dataset.stage !== id) box.scrollTop = 0;
+    if (box.dataset.stage !== id || box.textContent !== value) {
+      box.textContent = value;
+      box.dataset.stage = id;
+    }
+  }
+
+  function renderBanner() {
+    const banner = $('fail-banner');
+    const failed = state.run && state.run.status === 'failed';
+    banner.hidden = !failed;
+    if (failed) {
+      banner.textContent = 'The run failed' + (state.run.error ? ' with ' + state.run.error : '') +
+        '. The terminal that started it has the details.';
+    }
   }
 
   function renderFeeds() {
@@ -604,6 +637,7 @@
   function render() {
     if (pending) { clearTimeout(pending); pending = 0; }
     renderHeader();
+    renderBanner();
     renderBands();
     renderMap();
     renderSelected();
@@ -720,12 +754,15 @@
     const { verdict, header, sheet } = ctx;
     const market = header ? block(header.market) : null;
     const capital = block(sheet.capital);
-    const close = market ? market.close : capital ? capital.close : null;
-    const date = market ? market.session_date : capital ? capital.session_date : null;
+    // The run's own close (the valuation price) is the one its source code
+    // cites; the cached-price close is shown, uncited, only without it.
+    const own = capital && num(capital.close) !== null;
+    const close = own ? capital.close : market ? market.close : null;
+    const date = own ? capital.session_date : market ? market.session_date : null;
     const ev = evidenceCounts(header);
     const evStatus = (evidenceBlock(header) || {}).status;
     const findings = auditFindings(header);
-    const price = ctx.sources.find((r) => r.kind === 'price');
+    const price = own ? ctx.sources.find((r) => r.kind === 'price') : null;
     if (!verdict) return panel('Recommendation', 4, (ctx.data || {}).verdict, () => []);
     return h('section', { class: 'rc-p rc-4', 'aria-label': 'Recommendation' }, [
       h('h2', { text: 'Recommendation' }),

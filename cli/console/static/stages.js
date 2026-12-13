@@ -20,5 +20,5 @@ window.CONSOLE_STAGES = [
   {"id": "pm", "label": "Portfolio manager", "short": "Decision", "tier": "deep", "group": "decision", "section": "final_trade_decision"},
   {"id": "rep", "label": "Report publication", "short": "Report", "tier": "none", "group": "decision", "section": null}
 ];
-window.CONSOLE_FEEDS = ["SEC EDGAR filings", "Yahoo Finance prices", "Independent news", "FRED macro", "Polymarket", "Other"];
+window.CONSOLE_FEEDS = ["SEC EDGAR filings", "Yahoo Finance prices", "Independent news", "StockTwits, Reddit", "FRED macro", "Polymarket", "Other"];
 window.CONSOLE_REPORTS = ["market_report", "sentiment_report", "news_report", "fundamentals_report", "investment_plan", "trader_investment_plan", "final_trade_decision"];

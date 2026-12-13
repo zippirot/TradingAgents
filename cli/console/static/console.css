@@ -68,6 +68,8 @@ button:focus-visible, a:focus-visible, [data-stage]:focus-visible { outline: 2px
 .rc-serif-body { margin: 0 0 6px; font-family: 'IBM Plex Serif', Georgia, serif; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 #sel-note { margin: 0 0 6px; }
 #sel-note:empty, #sel-body:empty { display: none; }
+.rc-sel-text { max-height: 260px; overflow-y: auto; margin: 2px 0 6px; padding: 6px 8px; border: 1px solid var(--line); background: var(--panel2); font-family: 'IBM Plex Serif', Georgia, serif; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rc-fail { padding: 8px 14px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--run); background: var(--panel); color: var(--ink); font-weight: 600; }
 .rc-feeds { border-top: 1px solid var(--line); }
 .rc-feed-row { display: grid; grid-template-columns: 1fr 104px 84px; gap: 8px; padding: 1px 14px; font-size: 12px; border-bottom: 1px solid var(--line); }
 .rc-feed-head { padding: 3px 14px; color: var(--muted); }

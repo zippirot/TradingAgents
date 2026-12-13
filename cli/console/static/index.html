@@ -41,6 +41,7 @@
 </header>
 
 <main>
+  <div id="fail-banner" class="rc-fail" role="alert" hidden></div>
   <div id="view-run" class="rc-view">
     <div class="rc-bands">
       <section id="kpis" class="rc-kpis" aria-label="Run totals"></section>
@@ -58,6 +59,10 @@
           <h2 id="sel-head" class="rc-serif-head"></h2>
           <p id="sel-body" class="rc-serif-body"></p>
           <p id="sel-note" class="rc-muted rc-small"></p>
+          <div id="sel-text-wrap" hidden>
+            <div id="sel-text-label" class="rc-muted rc-small"></div>
+            <div id="sel-text" class="rc-sel-text" tabindex="0" aria-live="off" aria-labelledby="sel-text-label"></div>
+          </div>
           <button type="button" id="sel-read" class="rc-link" hidden>Open this section in the full report</button>
         </section>
         <section class="rc-feeds" aria-label="Data feeds">

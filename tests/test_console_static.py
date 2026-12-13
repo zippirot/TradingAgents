@@ -378,3 +378,12 @@ def test_report_sanitizer_neutralizes_hostile_markup():
     assert not any("script:" in a.lower().replace("\t", "").replace("\n", "").replace("\r", "")
                    or "data:" in a or "evil" in a for a in flat), flat
     assert "id=keep" in flat and "href=#s2" in flat and "href=https://example.com/filing" in flat
+
+
+def test_selected_stage_text_and_failure_banner_are_wired():
+    page, script = _read("index.html"), _read("console.js")
+    assert 'id="sel-text"' in page and 'aria-live="off"' in page   # long text is not read out on each turn
+    assert 'id="fail-banner"' in page and 'role="alert"' in page
+    assert "state.stageText[spec.id]" in script and "model text, unvalidated" in script
+    assert "(truncated; full text in the Full report)" in script
+    assert "state.run.status === 'failed'" in script and "The terminal that started it has the details" in script
