@@ -37,11 +37,9 @@ def test_hook_exception_does_not_stop_the_run():
     assert len(run(boom)) == 1
 
 
-def test_failed_task_reports_error_type_and_subgraph_tasks_are_ignored():
-    events = [
-        (("analyst:1",), "tasks", {"id": "2", "name": "inner", "input": {}, "triggers": []}),
-        ((), "tasks", {"id": "1", "name": "Trader", "error": "ValueError('x')", "result": None}),
-    ]
+def finish_calls(chunks):
+    events = [(("analyst:1",), "tasks", {"id": "2", "name": "inner", "input": {}, "triggers": []})]
+    events += [((), "tasks", chunk) for chunk in chunks]
 
     class Graph:
         def stream(self, *_args, **_kwargs):
@@ -50,4 +48,13 @@ def test_failed_task_reports_error_type_and_subgraph_tasks_are_ignored():
     calls = []
     holder = SimpleNamespace(config={}, graph=Graph())
     list(TradingAgentsGraph.stream_run(holder, {}, on_task=lambda *c: calls.append(c)))
-    assert calls == [("Trader", "finish", "ValueError")]
+    return calls
+
+
+def test_failed_task_reports_error_type_from_exception_or_string():
+    calls = finish_calls([
+        {"id": "1", "name": "A", "error": ValueError("boom (x)"), "result": None},
+        {"id": "2", "name": "B", "error": "KeyError('k')", "result": None},
+        {"id": "3", "name": "C", "error": KeyError("k")},
+    ])
+    assert calls == [("A", "finish", "ValueError"), ("B", "finish", "KeyError"), ("C", "finish", "KeyError")]

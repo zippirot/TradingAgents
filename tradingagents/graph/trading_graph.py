@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -916,8 +917,13 @@ class TradingAgentsGraph:
                         error = chunk.get("error")
                         if "input" in chunk:
                             on_task(chunk["name"], "start", None)
-                        elif "result" in chunk or error:
-                            on_task(chunk["name"], "finish", str(error).split("(")[0] if error else None)
+                        elif "result" in chunk or error is not None:
+                            if isinstance(error, BaseException):
+                                error = type(error).__name__
+                            elif error is not None:
+                                match = re.match(r"\w+", str(error))
+                                error = match.group(0) if match else str(error)
+                            on_task(chunk["name"], "finish", error)
                     except Exception:
                         logger.debug("on_task hook failed", exc_info=True)
                 if namespace:
