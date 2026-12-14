@@ -175,7 +175,7 @@ _REVIEW_PROCESS = {
     "Russian": "Выполнение остановилось на проверке доказательств. Доступные материалы можно изучить; обсуждения, торговое предложение и окончательное решение не были завершены.",
 }
 _NO_ADOPTION = {
-    "English": "Evidence quality is {quality}; the report records no validated case adoption, and any case values remain conditional.",
+    "English": "Evidence quality is {quality}; the report records no adopted case, and any case values remain conditional.",
     "Spanish": "La calidad de la evidencia es {quality}; ningún escenario adoptado superó la validación final y los valores de los escenarios son condicionales.",
     "Portuguese": "A qualidade da evidência é {quality}; não há adoção validada de cenário e os valores dos cenários são condicionais.",
     "French": "La qualité des preuves est {quality} ; aucune adoption de scénario n’a été validée et les valeurs des scénarios restent conditionnelles.",
@@ -188,17 +188,17 @@ _NO_ADOPTION = {
     "Russian": "Качество доказательств: {quality}; выбор сценария не подтверждён итоговой проверкой, а оценки по сценариям зависят от допущений.",
 }
 _ADOPTED_CASE = {
-    "English": "Evidence quality is {quality}; the portfolio manager adopted a validated case {author} whose conditional value at the end of the case period depends on its stated assumptions.",
-    "Spanish": "La calidad de la evidencia es {quality}; el gestor adoptó un escenario validado {author} cuyo valor condicional al cierre del período depende de los supuestos indicados.",
-    "Portuguese": "A qualidade da evidência é {quality}; o gestor adotou um cenário validado {author} cujo valor condicional ao fim do período depende das premissas declaradas.",
-    "French": "La qualité des preuves est {quality} ; le gérant a retenu un scénario validé {author} dont la valeur en fin de période dépend des hypothèses énoncées.",
-    "German": "Die Beleglage ist {quality}; das Portfoliomanagement hat ein geprüftes Szenario {author} gewählt, dessen bedingter Wert am Periodenende von den genannten Annahmen abhängt.",
-    "Chinese": "证据质量为{quality}；投资组合经理采用了经过验证的情景{author}，其期末估值取决于所列假设。",
-    "Japanese": "証拠の質は{quality}で、運用責任者が採用した検証済みシナリオ{author}の期末評価額は、明示された前提条件に依存する。",
-    "Korean": "증거 품질은 {quality}이며 운용자가 채택한 검증된 시나리오{author}의 기말 평가액은 명시된 가정에 따라 달라진다.",
-    "Hindi": "साक्ष्य की गुणवत्ता {quality} है; पोर्टफोलियो प्रबंधक ने सत्यापित परिदृश्य {author} चुना है और उसकी अवधि के अंत का सशर्त मूल्य बताई गई मान्यताओं पर निर्भर है।",
-    "Arabic": "جودة الأدلة {quality}؛ اعتمد مدير المحفظة سيناريو اجتاز التحقق {author} وتعتمد قيمته المشروطة في نهاية الفترة على الافتراضات المذكورة.",
-    "Russian": "Качество доказательств: {quality}; управляющий выбрал проверенный сценарий {author}, условная оценка на конец его периода зависит от указанных допущений.",
+    "English": "Evidence quality is {quality}; the portfolio manager adopted a case {author} whose arithmetic was checked, and whose conditional value at the end of the case period depends on its stated assumptions.",
+    "Spanish": "La calidad de la evidencia es {quality}; el gestor adoptó un escenario cuya aritmética fue comprobada {author}; su valor condicional al cierre del período depende de los supuestos indicados.",
+    "Portuguese": "A qualidade da evidência é {quality}; o gestor adotou um cenário cuja aritmética foi verificada {author}; o seu valor condicional ao fim do período depende das premissas declaradas.",
+    "French": "La qualité des preuves est {quality} ; le gérant a retenu un scénario dont l’arithmétique a été vérifiée {author} ; sa valeur en fin de période dépend des hypothèses énoncées.",
+    "German": "Die Beleglage ist {quality}; das Portfoliomanagement hat ein Szenario gewählt, dessen Rechnung geprüft wurde {author}; sein bedingter Wert am Periodenende von den genannten Annahmen abhängt.",
+    "Chinese": "证据质量为{quality}；投资组合经理采用了计算已核对的情景{author}，其期末估值取决于所列假设。",
+    "Japanese": "証拠の質は{quality}で、運用責任者が採用した、計算を確認済みのシナリオ{author}の期末評価額は、明示された前提条件に依存する。",
+    "Korean": "증거 품질은 {quality}이며 운용자가 채택한, 계산이 확인된 시나리오{author}의 기말 평가액은 명시된 가정에 따라 달라진다.",
+    "Hindi": "साक्ष्य की गुणवत्ता {quality} है; पोर्टफोलियो प्रबंधक ने वह परिदृश्य {author} चुना है जिसकी गणना जाँची गई है, और उसकी अवधि के अंत का सशर्त मूल्य बताई गई मान्यताओं पर निर्भर है।",
+    "Arabic": "جودة الأدلة {quality}؛ اعتمد مدير المحفظة سيناريو جرى التحقق من حساباته {author} وتعتمد قيمته المشروطة في نهاية الفترة على الافتراضات المذكورة.",
+    "Russian": "Качество доказательств: {quality}; управляющий выбрал сценарий {author}, расчёты которого проверены; его условная оценка на конец периода зависит от указанных допущений.",
 }
 _CASE_AUTHOR = {
     "English": ("(proposed by the fundamentals analyst)", "(revised by the Research Manager)"),

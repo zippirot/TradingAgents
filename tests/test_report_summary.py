@@ -70,7 +70,7 @@ def test_complete_summary_is_grounded_and_retained():
     assert 5 <= len(shown["sentences"]) <= 12
     assert shown["sentences"][0].startswith("Underweight")
     assert "lower-than-normal allocation" in shown["sentences"][0]
-    assert "no validated case adoption" in shown["sentences"][-1]
+    assert "no adopted case" in shown["sentences"][-1]
     assert "conditional" in shown["sentences"][-1]
     assert "completed" in shown["process"].lower()
     assert "three rounds" not in shown["process"].lower()
@@ -359,7 +359,7 @@ def test_custom_language_keeps_protected_framing_canonical_with_requested_body()
     assert record["status"] == "completed"
     assert "framing" not in record
     assert "lower-than-normal allocation" in record["sentences"][0]
-    assert "no validated case adoption" in record["sentences"][-1]
+    assert "no adopted case" in record["sentences"][-1]
     shown = resolve_summary(context, record)
     assert shown["process"].startswith("Completed analyst reports")
     assert shown["sentences"][1].startswith("Il rapporto")
@@ -385,7 +385,7 @@ def test_custom_language_offline_fallback_keeps_canonical_facts():
     context = build_summary_input(*report(language="Italian"))
     shown = resolve_summary(context, None)
     assert "lower-than-normal allocation" in shown["sentences"][0]
-    assert "no validated case adoption" in shown["sentences"][-1]
+    assert "no adopted case" in shown["sentences"][-1]
     assert "Completed analyst reports" in shown["process"]
 
 
@@ -470,7 +470,7 @@ def test_executive_evidence_framing_follows_final_case_authority(language, selec
     if selection == "adopted":
         assert ("valor condicional al cierre del período" if language == "Spanish" else "conditional value at the end of the case period") in shown
     else:
-        assert ("ningún escenario adoptado" if language == "Spanish" else "no validated case adoption") in shown
+        assert ("ningún escenario adoptado" if language == "Spanish" else "no adopted case") in shown
     assert "price target" not in shown.lower() and "objetivo" not in shown.lower()
     if selection in {"adopted", "unadopted"} and language == "English":
         contrary = ("The portfolio manager did not adopt any valuation case." if selection == "adopted"
@@ -500,7 +500,7 @@ def test_adopted_case_attribution_follows_version(version, author):
 
     constraints = {"evidence_status": "limited", "adopted_case": {"case_id": "case-1", "version": version}}
     sentence = _evidence_sentence(constraints, "English")
-    assert f"a validated case ({author}) whose" in sentence
+    assert f"a case ({author}) whose arithmetic was checked" in sentence
 
 
 @pytest.mark.parametrize("language", ["English", "Spanish", "Portuguese", "French", "German", "Chinese",
