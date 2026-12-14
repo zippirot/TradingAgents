@@ -105,9 +105,12 @@ class WebSession:
 
     def on_task(self, node, phase, error=None):
         self.tracker.on_task(node, phase, error)
-        # Prices are cached once sources are acquired; a resumed run starts at a later stage.
+        # First read once sources are acquired (a resumed run starts at a later stage).
         if not self._market_started and (node != "Source Acquisition" or phase == "finish"):
             self._market_started = True
+            threading.Thread(target=self._post_market, daemon=True).start()
+        elif node == "Market Analyst" and phase == "finish":
+            # The market analyst's tools write or refresh the price cache: read it again.
             threading.Thread(target=self._post_market, daemon=True).start()
 
     def _post_market(self) -> None:

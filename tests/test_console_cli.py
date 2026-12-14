@@ -239,7 +239,10 @@ def test_market_band_event_after_sources_are_acquired(monkeypatch):
     assert round(band["change_pct"], 2) == 10.0 and band["volume"] == 300
     assert band["vs_sma50_pct"] is None and band["vs_sma200_pct"] is None   # too little history: null
     session.on_task("Market Analyst", "start")
-    assert asked == [("DOCN", "2026-11-13")]  # loaded once
+    assert asked == [("DOCN", "2026-11-13")]  # not again until the market analyst finishes
+    session.on_task("Market Analyst", "finish")  # its tools write or refresh the price cache
+    assert len(_market_events(session, 2)) == 2
+    assert asked == [("DOCN", "2026-11-13")] * 2
 
 
 def test_market_band_event_with_no_price_data_is_all_null(monkeypatch):
@@ -273,14 +276,14 @@ def test_session_reads_prices_from_the_runs_cache_dir_without_fetching(monkeypat
                           {"data_cache_dir": str(tmp_path / "none")}, None)._market() is None
 
 
-def _market_events(session, timeout=5.0):
-    """Wait for the background market thread's event."""
+def _market_events(session, count=1, timeout=5.0):
+    """Wait for the background market thread's events (at least ``count``)."""
     import time
 
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         events = [e["data"] for e in session.log.since(0) if e["kind"] == "market"]
-        if events:
+        if len(events) >= count:
             return events
         time.sleep(0.02)
     return []

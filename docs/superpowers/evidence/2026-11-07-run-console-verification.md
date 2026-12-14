@@ -1,10 +1,31 @@
 # Run console verification record
 
-Base: `0bb61dc7`. Head at verification: `636505bf` (before this documentation commit; the final commit is the one that adds this file).
-Branch: `claude/run-console-20261213` (16 commits over base, none pushed).
+Base: `0bb61dc7`. Current status (2026-12-14): the commit that adds this update, on top of `a2870030`, with the Antigravity audit fixes. Branch: `claude/run-console-20261213`, none pushed. The original 2026-12-13 record (head `636505bf`) is kept below its own heading.
 Environment: Python 3.12.13, macOS (Darwin 25.5.0), project .venv, tests offline.
 
-## Checks
+## Current checks (2026-12-14, after the Antigravity audit fixes)
+
+| Command | Result |
+| --- | --- |
+| `python -m ruff check .` (full repository, as CI runs it) | All checks passed |
+| `git diff --check` | Clean |
+| `python -m pytest -q` (full suite) | 5046 passed, 11 skipped, 1 deselected, 0 failed (133.8 s) |
+| Console tests (`tests/test_console_*.py`, `tests/test_stream_task_events.py`) | 89 passed, 1 skipped (wheel check: `build` not installed) |
+| Chrome headless PDF of the trimmed DOCN fixture (`?print=1`, no event log) | 52 pages; Audit record Evidence checks splits between rows with its header repeated, same layout before and after the print fix |
+
+Console test counts: test_console_cli 13, test_console_market 11, test_console_report_data 12, test_console_server 12, test_console_static 14, test_console_tracker 24, test_stream_task_events 4.
+
+## Antigravity audit (2026-12-14)
+
+Run `c2f67581` on Gemini 4 Neon (high), range `0bb61dc7..a2870030`: 1 High, 3 Medium, 2 Low. Findings review and fixes:
+- High, capital structure showed borrowings only: confirmed; now the widest obligation perimeter (borrowings, finance and operating leases), with a test.
+- Medium, live market row read the price cache before the market analyst writes it: confirmed; the row is read again when the market analyst finishes, with a test.
+- Medium, saved-run PDF could print before the event replay: confirmed; without a run event the PDF waits for the event stream to close, with a test.
+- Medium, tall Audit record tables kept "never split": not reproduced in Chrome (it already splits between rows); the converted tables' panels are now marked splittable for other browsers.
+- Low, resume right after Sources, Evidence check or Document follow-up left it queued: confirmed; fixed with a test. The report-jump button now also shows for resumed stages.
+- Low, this record was stale: updated here.
+
+## Original checks (2026-12-13, head `636505bf`)
 
 | Command | Result |
 | --- | --- |
@@ -18,11 +39,11 @@ The 11 skips are missing private DOCN inputs and the optional `build` package; t
 
 `git diff --stat 0bb61dc7..HEAD -- tradingagents` touches one file: `tradingagents/graph/trading_graph.py` (21 insertions, 1 deletion), the optional `stream_run` hook. `pyproject.toml` changes package-data only. No dependency added.
 
-## Console tests (72 passed, 1 skipped in 3.01 s)
+## Original console tests (72 passed, 1 skipped in 3.01 s)
 
 | File | Tests |
 | --- | --- |
-| tests/test_cli_no_console.py | 3 |
+| tests/test_stream_task_events.py | 4 (corrected 2026-12-14: this row first named tests/test_cli_no_console.py, an unrelated file; the 72 total was not re-counted) |
 | tests/test_console_cli.py | 12 |
 | tests/test_console_market.py | 8 |
 | tests/test_console_report_data.py | 12 |

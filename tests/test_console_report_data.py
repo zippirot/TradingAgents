@@ -119,6 +119,9 @@ def test_tear_sheet_figures_come_from_the_saved_state(tmp_path):
     assert set(quarterly["periods"][-1]["values"]) == {"revenue", "gross_profit", "operating_income",
                                                         "net_income"}
     assert tear["capital"]["shares"] == 117920731.0
+    # the widest obligation perimeter: borrowings plus finance and operating leases
+    assert [o["metric"] for o in tear["capital"]["obligations"]] == [
+        "Total Borrowings", "Finance Lease and Equipment Obligations", "Operating Lease Liabilities"]
     assert {r["perimeter"] for r in tear["ev_by_perimeter"]["rows"]} >= {"borrowings_only"}
     assert tear["guidance"]["revenue_range_usd"] == [1208000000.0, 1211000000.0]
     assert tear["valuation_history"]["statistics"]["count"] == 8

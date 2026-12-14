@@ -123,6 +123,15 @@ def test_resumed_run_marks_prior_stages_resumed():
     assert len(stages_of(log, "mkt")) == 1
 
 
+def test_resume_right_after_a_stage_without_a_report_marks_it_resumed():
+    _, log, tr = make(resumed=True)
+    tr.on_stream([], {"evidence_acquisition": {"status": "complete"},
+                      "evidence_quality": {"status": "sufficient"}})
+    assert stages_of(log, "src") == [("resumed", None)]
+    assert stages_of(log, "evd") == [("resumed", None)]
+    assert stages_of(log, "mkt") == []
+
+
 def test_not_resumed_run_does_not_mark_resumed():
     _, log, tr = make()
     tr.on_stream([], {"market_report": "m"})
