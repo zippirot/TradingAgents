@@ -68,6 +68,9 @@ _SECTIONS = {
     "pm": ("final_trade_decision", None),
 }
 
+# Stages with no report section, and the state key each one writes.
+_OUTPUTS = {"src": "evidence_acquisition", "evd": "evidence_quality", "doc": "document_followups"}
+
 FEEDS: dict[str, str] = {
     "get_filing_evidence": "SEC EDGAR filings",
     "get_financial_evidence": "SEC EDGAR filings",
@@ -294,6 +297,7 @@ class StageTracker:
 
     def _mark_resumed(self, state):
         done = {sid for sid in self.stage_ids if sid in _SECTIONS and _section(state, sid)}
+        done |= {sid for sid, key in _OUTPUTS.items() if sid in self.stage_ids and state.get(key)}
         # Stages with no report of their own count as resumed when a later one is.
         for sid in self.stage_ids:
             if sid in _SECTIONS or sid == "rep":

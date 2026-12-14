@@ -387,3 +387,12 @@ def test_selected_stage_text_and_failure_banner_are_wired():
     assert "state.stageText[spec.id]" in script and "model text, unvalidated" in script
     assert "(truncated; full text in the Full report)" in script
     assert "state.run.status === 'failed'" in script and "The terminal that started it has the details" in script
+
+
+def test_print_waits_for_the_event_replay_and_tall_record_tables_may_split():
+    js = _read("console.js")
+    # Without a run event the PDF waits until the saved event stream has closed.
+    assert "state.run ? TERMINAL.includes(state.run.status) : state.connection === 'closed'" in js
+    # Converted check, finding and filing tables let their panel run across pages.
+    printer = _read("print.js")
+    assert "head.closest('.rc-p')" in printer and "classList.add('rc-print-split')" in printer

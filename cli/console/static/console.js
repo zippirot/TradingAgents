@@ -462,7 +462,7 @@
     $('sel-note').textContent = note;
     renderStageText(id, st);
     const read = $('sel-read');
-    read.hidden = !(anchor && st === 'done');
+    read.hidden = !(anchor && finishedStatus(st));
     read.dataset.anchor = anchor || '';
   }
 
@@ -653,7 +653,8 @@
 
   // Download PDF needs the finished run and its saved report data.
   function printReady() {
-    return Boolean(state.data) && !isRunning() && (!state.run || TERMINAL.includes(state.run.status));
+    return Boolean(state.data) && !isRunning() &&
+      (state.run ? TERMINAL.includes(state.run.status) : state.connection === 'closed');
   }
 
   // Once a second while running: the clock and the live bars.

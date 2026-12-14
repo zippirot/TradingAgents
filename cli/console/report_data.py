@@ -195,7 +195,8 @@ def _capital(state) -> dict:
     if block.get("status") != "available":
         return _unavailable(block.get("reason") or "Price-implied valuation is not available.")
     price = _map(block.get("price"))
-    row = next((r for r in _map(block).get("rows") or [] if _map(r).get("obligation_components")), {})
+    # Rows run narrowest to widest perimeter; show the widest (borrowings plus leases).
+    row = next((r for r in reversed(_map(block).get("rows") or []) if _map(r).get("obligation_components")), {})
     obligations = [{"metric": c.get("metric"), "value_usd": _f(c.get("value_usd")), "date": c.get("date")}
                    for c in _map(row).get("obligation_components") or []]
     return _available(

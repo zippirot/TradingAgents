@@ -92,6 +92,9 @@
       h('thead', {}, [h('tr', {}, cellsOf(head, 'th'))]),
       h('tbody', {}, rows.map((row) => h('tr', {}, cellsOf(row, 'td'))))
     ]);
+    // the panel holding it may now run across pages, between rows only
+    const panel = head.closest('.rc-p');
+    if (panel) panel.classList.add('rc-print-split');
     head.replaceWith(table);
     rows.forEach((row) => row.remove());
   }
