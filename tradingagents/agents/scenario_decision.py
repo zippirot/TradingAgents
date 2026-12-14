@@ -90,6 +90,7 @@ def priced_cases(replayed) -> list[dict]:
                       "filed_eps_period_end": (baselines.get(request.get("eps_fact_id")) or {}).get("period_end"),
                       "filed_since": (row.get("earnings_anchor") or {}).get("since_year")
                       if isinstance(row.get("earnings_anchor"), dict) else None,
+                      "filed_cash": row.get("filed_cash") if isinstance(row.get("filed_cash"), dict) else None,
                       "multiple_basis": request.get("multiple_basis"), "net_obligations": result.get("net_obligations"),
                       "closing_shares": result.get("shares_outstanding"),
                       "role": _text(row.get("scenario_role"), 40) or "unlabelled", "price": str(_decimal(result["target"])),
@@ -316,6 +317,10 @@ def summarize(state, replayed) -> dict:
         parts = earnings_parts(row, reference["close"])
         if parts is not None:
             row["return_parts_earnings"] = parts
+        from tradingagents.agents.case_funding import funding_statement
+        statement = funding_statement(row, reference["close"])
+        if statement is not None:
+            row["funding_statement"] = statement
     summary = {"status": "addressed", "cases": rows, "problems": [], "range": None, "weighted_value": None,
                "close": None, "session_date": None, "direction": None, "consistency": "not_checked",
                "rating_basis_reason": _text(structured.get("rating_basis_reason"), 1200),
@@ -616,6 +621,10 @@ def render(summary) -> list[str]:
         # "Assessed" covered the filed schedule only; the operating cash in a case is always an assumption.
         funding = {"assessed": "scheduled payments covered, operating cash assumed"}.get(
             case["funding"], f"funding {case['funding']}")
+        if isinstance(case.get("funding_statement"), dict):
+            # An earnings case has no cash plan for the schedule check to read; the card states what its share
+            # count needs instead (the block below), so "unassessed" would be untrue of what the card shows.
+            funding = f"share-count funding: {case['funding_statement']['status']}"
         lines.append(f"- {case['role']} — {case['name']}: {_money(case['price'], case['unit'])}{today}; "
                      f"{funding}; {position}; {stance}{flag}. Reason (unvalidated): {case['reason']}")
     if summary["range"] is None:
@@ -788,7 +797,8 @@ def _render_earnings_parts(summary) -> list[str]:
                      f"{Decimal(parts['multiple_effect']):+.2f}; total {Decimal(parts['total']):+.2f} to "
                      f"{_money(case['price'], case['unit'])}. The close is {Decimal(parts['multiple_forward']):.1f}x this "
                      "case's own forecast." + _build_note(case.get("earnings_build")))
-    return lines + render_filed_since(summary["cases"])
+    from tradingagents.agents.case_funding import render_case_funding
+    return lines + render_filed_since(summary["cases"]) + render_case_funding(summary)
 
 
 def _beside(value, base) -> str:
