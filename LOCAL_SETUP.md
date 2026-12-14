@@ -15,7 +15,19 @@ cd /Users/zipp/Documents/ChatGPT/Tauric/TradingAgents
 ```
 
 Choose your ticker, date, analysts and model provider in the prompts.
-This is a terminal application, with saved reports available as HTML.
+The run works in the terminal, with saved reports available as HTML; add `--web`
+to also follow it in your browser (below).
+
+## Watch a run in your browser
+
+Run `tradingagents --web` to follow the run in a live console in your browser.
+The setup prompts are unchanged. After the run, `--web` saves the report with its
+HTML page automatically instead of asking, and the terminal keeps the console open
+until you press Ctrl+C. The console is served on this computer only (localhost).
+"Download PDF" saves through the browser's print dialog.
+
+Without a terminal the run does not keep serving after it ends. Reopen any saved
+run with `tradingagents console <report folder>`.
 
 ## API key
 

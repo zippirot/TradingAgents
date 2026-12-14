@@ -1,0 +1,128 @@
+/* Download PDF: the print document built by print.js. On screen it stays
+   hidden (except the ?print=1 preview); in print it is the only thing shown.
+   US Letter, 12 mm margins; Run monitor and Tear sheet on landscape pages. */
+
+#rc-print { display: none; }
+.rc-btn:disabled { opacity: .45; cursor: default; }
+.rc-btn:disabled:hover { background: transparent; }
+.rc-printing.rc-print-preview body > .rc-header,
+.rc-printing.rc-print-preview body > main,
+.rc-printing.rc-print-preview body > .rc-footer { display: none; }
+.rc-printing.rc-print-preview #rc-print { display: block; max-width: 1000px; margin: 0 auto; background: #FFFFFF; }
+
+/* Laid out off-screen at the portrait content width while print.js measures report tables. */
+#rc-print.rc-print-measure { display: block; position: absolute; left: -10000px; top: 0; width: 191.9mm; visibility: hidden; }
+.rc-print-measure .rc-report { font-size: 11pt; line-height: 1.5; }
+.rc-print-measure .rc-report .page { max-width: none; margin: 0; padding: 0; }
+.rc-print-measure .rc-report th, .rc-print-measure .rc-report td { white-space: normal; overflow-wrap: break-word; }
+/* Columns of long unbroken tokens (hashes) that would push a table past the page may break anywhere. */
+#rc-print .rc-report td.rc-print-anywhere, #rc-print .rc-report th.rc-print-anywhere { overflow-wrap: anywhere; min-width: 9em; }
+
+@page { size: letter; margin: 12mm; }
+@page wide { size: letter landscape; }
+
+@media print {
+  /* white paper even when the screen theme is dark (its color scheme would tint the margins) */
+  html.rc-printing { color-scheme: light; }
+  html.rc-printing, html.rc-printing body { background: #FFFFFF; display: block; min-height: 0; }
+  .rc-printing body > .rc-header,
+  .rc-printing body > main,
+  .rc-printing body > .rc-footer { display: none !important; }
+  .rc-printing #rc-print { display: block; }
+  .rc-printing *, .rc-printing *::before, .rc-printing *::after { animation: none !important; transition: none !important; }
+
+  .rc-print { --bg: #FFFFFF; background: #FFFFFF; color: var(--ink); }
+  .rc-print a { color: inherit; text-decoration: none; }
+  .rc-print .rc-link { color: inherit; text-decoration: none; }
+  .rc-print .rc-goto:not(.rc-goto-named) { display: none; }
+
+  /* cover */
+  .rc-print-cover { break-inside: avoid; padding-top: 30mm; }
+  .rc-print-product { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .rc-print-cover h1 { margin: 0 0 4px; font-size: 32px; line-height: 1.15; font-weight: 600; }
+  .rc-print-rating { margin: 28px 0 6px; font-family: 'IBM Plex Serif', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1.1; color: var(--accent); }
+  .rc-print-rating.rc-rating-review { color: var(--run); }
+  .rc-print-def { max-width: 150mm; margin: 0 0 18px; font-family: 'IBM Plex Serif', Georgia, serif; font-size: 16px; line-height: 1.5; }
+  .rc-print-facts { max-width: 150mm; border-top: 1px solid var(--line); }
+  .rc-print-facts .rc-kv { grid-template-columns: 190px 1fr; padding: 4px 0; }
+  .rc-print-cover h2 { margin: 28px 0 6px; font-size: 15px; font-weight: 600; }
+  .rc-print-contents { margin: 0 0 24px; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+
+  /* every tab starts a page; its title stays with the first module */
+  .rc-print-tab { break-before: page; }
+  .rc-print-tab > h1 { break-after: avoid; margin: 0 0 8px; padding-bottom: 4px; font-size: 20px; font-weight: 600; border-bottom: 2px solid var(--ink); }
+  .rc-print-run, .rc-print-sheet { page: wide; }
+
+  /* modules never split */
+  .rc-p, .rc-kpis, .rc-band, .rc-bands, .rc-print-fig, .rc-kv, .rc-row2, .rc-row6, .rc-committee,
+  .rc-review, .rc-rec, .rc-unavailable, .rc-legend, .rc-toc li, .rc-toc-box, .rc-print-cover { break-inside: avoid; }
+  .rc-p h2, .rc-note-h2 { break-after: avoid; }
+  /* long text tables (messages and tools) may run on, between rows only */
+  .rc-print-split { break-inside: auto; }
+  thead { display: table-header-group; }
+  tr, .rc-t tr { break-inside: avoid; }
+  .rc-print .rc-p, .rc-print .rc-scroll, .rc-print .rc-side-panel { overflow: visible; max-height: none; }
+  .rc-print .rc-t td.rc-w { min-width: 0; }
+  /* columns wrap instead of running past the panel edge */
+  .rc-print .rc-t th, .rc-print .rc-t td { white-space: normal; }
+
+  /* every visual is one vector image that fits one page */
+  .rc-print-fig { margin: 0; padding: 4px 6px; break-inside: avoid; }
+  .rc-print-fig img { display: block; margin: 0 auto; max-width: 100%; max-height: 230mm; width: auto; height: auto; }
+  .rc-print-wide .rc-print-fig img { max-height: 180mm; }
+  /* the process map and the stage timeline each fill a landscape page */
+  .rc-print-full { break-before: page; break-after: page; border: 0; }
+  .rc-print-full h2 { font-size: 15px; background: none; border-bottom: 2px solid var(--ink); padding: 0 0 4px; }
+  .rc-print-full .rc-print-fig { padding: 8mm 0 0; }
+  .rc-print-full .rc-print-fig img { width: 100%; max-height: 165mm; }
+
+  /* Run monitor */
+  .rc-print .rc-bands { padding: 0 0 10px; background: none; }
+  .rc-print .rc-kpis, .rc-print .rc-band { flex-wrap: nowrap; }
+  .rc-print .rc-kpis > div, .rc-print .rc-band > div { flex: 1 1 0; min-width: 0; padding: 4px 8px; border-left: 0; }
+  .rc-print .rc-band-value { white-space: normal; }
+  .rc-print .rc-kpis { border-left: 1px solid var(--line); }
+  .rc-print .rc-band { border-left: 1px solid var(--line); }
+  .rc-print-run .rc-t td.rc-w { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rc-print-run .rc-print-split .rc-t { font-size: 11px; }
+
+  /* Tear sheet keeps its grid on the landscape page */
+  .rc-print .rc-sheet { display: block; padding: 0; }
+  .rc-print-wide .rc-4 { grid-column: span 4; }
+  .rc-print-wide .rc-5 { grid-column: span 5; }
+  .rc-print-wide .rc-7 { grid-column: span 7; }
+  .rc-print-wide .rc-8 { grid-column: span 8; }
+  /* no row spanning: a spanning panel would split when its second row moves to the next page */
+  .rc-print-wide .rc-tall { grid-row: auto; }
+
+  /* Research note and Audit record (portrait) */
+  .rc-print .rc-notepage { max-width: none; padding: 0; gap: 12px; }
+  .rc-print .rc-note-main { padding: 0; border: 0; }
+  .rc-print .rc-note-side { max-width: none; flex-basis: 100%; }
+  .rc-print .rc-note-main p { orphans: 3; widows: 3; }
+  .rc-print .rc-record { padding: 0; }
+  .rc-print .rc-review { margin: 0 0 8px; }
+  .rc-print .rc-print-rows td, .rc-print .rc-print-rows th { text-align: left; white-space: normal; }
+  .rc-print .rc-print-rows th { color: var(--muted); }
+  .rc-print .rc-print-rc-row2 td:first-child, .rc-print .rc-print-rc-row2 th:first-child { white-space: nowrap; }
+  .rc-print .rc-ellipsis { white-space: normal; overflow-wrap: anywhere; }
+
+  /* Full report: each major section starts a page */
+  .rc-print .rc-report { --paper: #FFFFFF; --rc-panel: #FFFFFF; background: #FFFFFF; font-size: 11pt; line-height: 1.5; }
+  .rc-print .rc-report .page { max-width: none; margin: 0; padding: 0; }
+  .rc-report main h2 { break-before: page; }
+  .rc-report main section:first-child h2 { break-before: page; }
+  .rc-print .rc-report main h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+  .rc-report h2, .rc-report h3, .rc-report h4, .rc-report h5, .rc-report h6 { break-after: avoid; }
+  .rc-report p, .rc-report li { orphans: 3; widows: 3; }
+  /* tables shorter than a page stay whole; print.js marks longer ones, which split between rows */
+  .rc-report table { break-inside: avoid; }
+  .rc-report table.rc-print-long { break-inside: auto; }
+  .rc-report tr { break-inside: avoid; }
+  .rc-print .rc-report .table { overflow: visible; }
+  /* nothing may be wider than the page, or the browser shrinks every page to fit it */
+  .rc-print .rc-report th, .rc-print .rc-report td { white-space: normal; overflow-wrap: break-word; }
+  .rc-print .rc-report code { overflow-wrap: anywhere; }
+  .rc-print .rc-report pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rc-print .rc-report .credit { margin-top: 24px; }
+}

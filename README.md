@@ -224,6 +224,14 @@ At setup, **Ground Truth Audit?** defaults to **No** for every report. Selecting
 
 For official use, read the reported coverage and unresolved findings: source interpretation uses model judgment. Long reports can reach the request, time or token allowance and remain partial. Offline re-export preserves that recorded coverage.
 
+### Watch a run in your browser
+
+Add `--web` to follow a run in a live console in your browser instead of only in the terminal:
+```bash
+tradingagents --web
+```
+The setup prompts are unchanged. After the run, `--web` saves the report with its HTML page automatically instead of asking, and the terminal keeps the console open until you press Ctrl+C. The console is served on this computer only (`127.0.0.1`). **Download PDF** saves the console and full report through your browser's print dialog. Reopen a finished run later with `tradingagents console <report folder>`. If you start a run without a terminal, the console does not keep serving after the run ends; reopen it the same way.
+
 ### Markets and tickers
 
 TradingAgents works with any market Yahoo Finance covers, using the exchange-suffixed ticker. Company identity and the alpha benchmark resolve automatically per market.

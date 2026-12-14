@@ -167,7 +167,8 @@ def _build_run_config(selections: dict, checkpoint: bool | None) -> dict:
 
 
 @_cleanup_run
-def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, selections=None):
+def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, selections=None,
+                 web: bool = False, port: int = 0):
     flags = flags or {}
     # With no terminal nothing can answer a prompt: name every question still
     # open before any model is called, rather than stopping at the first one.
@@ -211,6 +212,17 @@ def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, sel
     )
 
     message_buffer.init_for_analysis(selected_analyst_keys)
+
+    web_session = None
+    if web:
+        from cli.console.session import WebSession
+
+        web_session = WebSession(selections, config, stats_handler, selected_analyst_keys, port=port)
+        try:
+            web_session.bind()
+        except OSError:
+            console.print(f"Cannot start the console: port {port or 'auto'} is not available.", markup=False)
+            raise typer.Exit(code=1) from None
 
     # Track start time for elapsed display
     start_time = time.time()
@@ -311,13 +323,24 @@ def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, sel
             if current_session():
                 current_session().checkpoint_resumed = bool(getattr(graph, "_resuming", False))
 
+        stream_kwargs = {}
+        if web_session is not None:
+            from cli.console.session import open_in_browser
+
+            web_session.start(resumed=checkpoint_tid is not None and bool(getattr(graph, "_resuming", False)))
+            message_buffer.add_message("System", f"Run console: {web_session.url}")
+            open_in_browser(web_session.url, lambda text: message_buffer.add_message("System", text))
+            stream_kwargs["on_task"] = web_session.on_task
+
         # Stream the analysis. On resume, feed None so LangGraph continues the
         # interrupted run instead of re-appending the initial state (#1249); the
         # try/finally tears the checkpointer down even if the stream raises.
         trace = []
         record_attempt_event(config, attempt_id, selections["ticker"], selections["analysis_date"], "started")
         try:
-            for messages, chunk in graph.stream_run(graph.checkpoint_input(init_agent_state), **args):
+            for messages, chunk in graph.stream_run(graph.checkpoint_input(init_agent_state), **args, **stream_kwargs):
+                if web_session is not None:
+                    web_session.on_stream(messages, chunk)
                 for message in messages:
                     msg_id = getattr(message, "id", None)
                     if msg_id is not None:
@@ -450,6 +473,8 @@ def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, sel
             event = "interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
             record_attempt_event(config, attempt_id, selections["ticker"], selections["analysis_date"], event,
                                  error_type=type(exc).__name__)
+            if web_session is not None:
+                web_session.fail(exc)
             raise
         else:
             record_attempt_event(config, attempt_id, selections["ticker"], selections["analysis_date"], "completed",
@@ -488,10 +513,39 @@ def run_analysis(checkpoint: bool | None = None, portfolio=None, flags=None, sel
 
     console.print(f"[dim]{analyst_wall_time_tracker.format_summary()}[/dim]")
 
+    if web_session is not None:
+        _finish_web(web_session, final_state, graph, selections, results_dir, report_dir, flags)
+        return
     saved = _offer_reports(final_state, graph, selections["ticker"], results_dir=results_dir,
                            save=flags.get("save"), show=flags.get("show"), html=flags.get("html"))
     if saved is False:
         raise typer.Exit(code=1)
+
+
+def _finish_web(web_session, final_state, graph, selections, results_dir, report_dir, flags):
+    """Save the report beside the console data, then serve it (on a terminal) or say how to reopen it."""
+    try:
+        # The console needs the saved report beside it: always save it, with its HTML page, to the run's report folder.
+        saved = _offer_reports(final_state, graph, selections["ticker"], results_dir=results_dir,
+                               save=True, show=flags.get("show") or False, html=True)
+        if saved is False:
+            web_session.fail("ReportSaveFailed")
+            raise typer.Exit(code=1)
+        web_session.finish(final_state, report_dir)
+    except typer.Exit:
+        raise
+    except BaseException as exc:
+        web_session.fail(exc)
+        raise
+    if sys.stdin and sys.stdin.isatty():
+        console.print(f"Run console: {web_session.url}", markup=False)
+        console.print("Press Ctrl+C to stop the console.", markup=False)
+        web_session.serve_until_interrupted()
+        return
+    web_session.stop()
+    console.print(f"The console at {web_session.url} is no longer live (no terminal to keep it open).", markup=False)
+    console.print(f"Saved report folder: {Path(report_dir).resolve()}", markup=False)
+    console.print(f"Reopen it with: tradingagents console {Path(report_dir).resolve()}", markup=False)
 
 
 def _yes(question: str) -> bool:

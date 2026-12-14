@@ -1,0 +1,45 @@
+/* The console theme for complete_report.html, shown in the Full report tab.
+   The console adds the class run-console and data-theme to the report's body,
+   so every rule here applies only inside the console, never to the saved page
+   opened on its own. Report tokens map to the console tokens (console.css). */
+body.run-console[data-theme="dark"] {
+  --paper: #0A0F1A; --ink: #E6EBF2; --muted: #9AA8BC; --rule: #2A3950; --wash: #172133;
+  --accent: #E0AC4A; --edge: #2A3950; --up: #5CC29A; --down: #E0AC4A; --level: #9AA8BC; --mark: #6F819B;
+  --rc-panel: #0F1726;
+  color-scheme: dark;
+}
+body.run-console[data-theme="light"] {
+  --paper: #EEF0F3; --ink: #10203A; --muted: #55647A; --rule: #CFD6E0; --wash: #F3F5F8;
+  --accent: #0B3C7D; --edge: #CFD6E0; --up: #14734F; --down: #A65F08; --level: #55647A; --mark: #55647A;
+  --rc-panel: #FFFFFF;
+  color-scheme: light;
+}
+body.run-console {
+  --serif: 'IBM Plex Serif', Georgia, serif;
+  --sans: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 16px; line-height: 1.6;
+}
+body.run-console .page { max-width: 52rem; padding: 28px 28px 72px; }
+body.run-console[data-theme="dark"] .masthead .logo [stroke="#363636"] { stroke: var(--muted); }
+body.run-console[data-theme="light"] .masthead .logo [stroke="#363636"] { stroke: #363636; }
+body.run-console .masthead h1 { font-size: 30px; line-height: 1.1; }
+body.run-console .masthead .rating.down { color: var(--down); }
+body.run-console .contents { background: var(--rc-panel); border-color: var(--rule); }
+body.run-console main h2 {
+  font-size: 24px; line-height: 1.15; margin: 56px 0 16px; padding-top: 18px;
+  border-top: 2px solid var(--ink); scroll-margin-top: 16px;
+}
+body.run-console main section:first-child h2 { margin-top: 32px; }
+body.run-console main h3 { font-size: 19px; line-height: 1.2; color: var(--ink); scroll-margin-top: 16px; }
+body.run-console main h4 { font-size: 17px; }
+body.run-console main p,
+body.run-console main ul,
+body.run-console main ol { max-width: 72ch; }
+body.run-console .table { background: var(--rc-panel); border: 1px solid var(--rule); margin: 14px 0 20px; }
+body.run-console table { font-size: 13px; line-height: 1.4; }
+body.run-console th { border-bottom: 2px solid var(--rule); white-space: nowrap; }
+/* The console has its own Download PDF; the report page's buttons are hidden here. */
+body.run-console .copy-all,
+body.run-console .download-pdf { display: none; }
+body.run-console .to-top { background: var(--rc-panel); border-radius: 2px; }
+body.run-console .field { border-radius: 2px; }
