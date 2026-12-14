@@ -88,8 +88,6 @@ def priced_cases(replayed) -> list[dict]:
                       "earnings_build": ({**row["earnings_build"], "net_margin": (request.get("build") or {}).get("net_margin")}
                                          if isinstance(row.get("earnings_build"), dict) else None),
                       "filed_eps_period_end": (baselines.get(request.get("eps_fact_id")) or {}).get("period_end"),
-                      "filed_since": (row.get("earnings_anchor") or {}).get("since_year")
-                      if isinstance(row.get("earnings_anchor"), dict) else None,
                       "multiple_basis": request.get("multiple_basis"), "net_obligations": result.get("net_obligations"),
                       "closing_shares": result.get("shares_outstanding"),
                       "role": _text(row.get("scenario_role"), 40) or "unlabelled", "price": str(_decimal(result["target"])),
@@ -788,36 +786,7 @@ def _render_earnings_parts(summary) -> list[str]:
                      f"{Decimal(parts['multiple_effect']):+.2f}; total {Decimal(parts['total']):+.2f} to "
                      f"{_money(case['price'], case['unit'])}. The close is {Decimal(parts['multiple_forward']):.1f}x this "
                      "case's own forecast." + _build_note(case.get("earnings_build")))
-    return lines + render_filed_since(summary["cases"])
-
-
-def _beside(value, base) -> str:
-    gap = (Decimal(value) / Decimal(base) - 1) * 100
-    return "level with" if abs(gap) < Decimal("0.05") else f"{abs(gap):.1f}% {'above' if gap > 0 else 'below'}"
-
-
-def render_filed_since(cases) -> list[str]:
-    """Each earnings forecast against the newest filed quarters; empty where the filed figures do not allow it.
-
-    Printed on the decision card only, from the record `earnings_anchor.since_last_year` keeps.
-    """
-    rows = [case for case in cases or () if isinstance(case.get("filed_since"), dict) and case.get("forecast_eps")]
-    if not rows:
-        return []
-    since = rows[0]["filed_since"]
-    line = (f"Filed since that year (stated by code from filed figures): {Decimal(since['filed']):.2f} for "
-            f"{since['start']} to {since['through']}")
-    if since.get("year_earlier") and Decimal(since["year_earlier"]) > 0:
-        line += (f", {_beside(since['filed'], since['year_earlier'])} the {Decimal(since['year_earlier']):.2f} of the "
-                 "same months a year earlier")
-    line += "."
-    if since.get("trailing"):
-        each = "; ".join(f"{case['role']} {Decimal(case['forecast_eps']):.2f} is {_beside(case['forecast_eps'], since['trailing'])}"
-                         for case in rows if case["filed_since"].get("trailing") == since["trailing"])
-        line += (f" The last four filed quarters come to {Decimal(since['trailing']):.2f} (the year plus those months "
-                 f"less the same months a year earlier; per-share figures do not add exactly). Against that: {each}. "
-                 "The agents measured their forecasts against the filed year; this comparison was not in front of them.")
-    return [line]
+    return lines
 
 
 def render_sturdiness(summary) -> list[str]:

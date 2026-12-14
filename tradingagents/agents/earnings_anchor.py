@@ -47,35 +47,6 @@ def _against(value, base):
     return "level with" if abs(gap) < Decimal("0.05") else f"{abs(gap):.1f}% {'above' if gap > 0 else 'below'}"
 
 
-def since_last_year(facts, base) -> dict | None:
-    """What is filed for the months after the fiscal year ``base`` covers; None when nothing single-valued is.
-
-    ``trailing`` is the year plus those months less the same months a year earlier: the last four filed
-    quarters. It is stated only when all three are filed with one value and it is positive.
-    """
-    year_start, year_end = _day(base.period_start), _day(base.period_end)
-    year = _decimal(base.value)
-    if None in (year_start, year_end, year):
-        return None
-    facts = list(facts or ())
-    opening = year_end + timedelta(days=1)
-    ends = sorted({_day(f.period_end) for f in facts if f.metric == base.metric and _day(f.period_start) is not None
-                   and abs(_day(f.period_start) - opening) <= CALENDAR_SLACK and _day(f.period_end) is not None
-                   and timedelta(days=60) <= _day(f.period_end) - opening <= timedelta(days=300)}, reverse=True)
-    for end in ends:
-        start = next(_day(f.period_start) for f in facts if f.metric == base.metric and _day(f.period_end) == end
-                     and _day(f.period_start) is not None and abs(_day(f.period_start) - opening) <= CALENDAR_SLACK)
-        filed = _one(facts, base.metric, start, end)
-        if filed is None:
-            continue
-        before = _one(facts, base.metric, year_start, _year_before(end), CALENDAR_SLACK)
-        trailing = year + filed - before if before is not None else None
-        return {"start": str(start), "through": str(end), "filed": str(filed),
-                "year_earlier": None if before is None else str(before),
-                "trailing": None if trailing is None or trailing <= 0 else str(trailing)}
-    return None
-
-
 def earnings_anchor(request, facts, trade_date, vendor_estimates) -> dict | None:
     """Lines placing an earnings case's forecast against filed earnings; None when there is no filed base."""
     forecast = request.get("forecast") if isinstance(request, dict) and request.get("method") == "earnings_case" else None
@@ -88,7 +59,7 @@ def earnings_anchor(request, facts, trade_date, vendor_estimates) -> dict | None
         return None
     lines = [f"Against the filings: the forecast of {value:.2f} is {_against(value, filed)} the filed {filed:.2f} "
              f"for {base.period_start} to {base.period_end}."]
-    result = {"growth_percent": str((value / filed - 1) * 100), "year_to_date": None, "since_year": None, "vendor": None}
+    result = {"growth_percent": str((value / filed - 1) * 100), "year_to_date": None, "vendor": None}
     # The longest filed stretch that starts with the forecast period and ends inside it.
     partial = sorted({_day(f.period_end) for f in facts if f.metric == base.metric and _day(f.period_start) == start
                       and _day(f.period_end) is not None and _day(f.period_end) < end})
@@ -105,8 +76,6 @@ def earnings_anchor(request, facts, trade_date, vendor_estimates) -> dict | None
                          "earlier (per-share figures do not add exactly across quarters).")
             result["year_to_date"] = {"through": str(so_far_end), "filed": str(so_far), "year_earlier": str(before),
                                       "rest": str(rest), "rest_year_earlier": str(rest_before)}
-    # Kept for the decision card only: no line is added, so what the agents read is unchanged.
-    result["since_year"] = None if result["year_to_date"] else since_last_year(facts, base)
     today = _day(trade_date)
     row = next((r for r in vendor_estimates or () if isinstance(r, dict) and r.get("metric") == "eps"
                 and r.get("period_code") == "0y"), None)
