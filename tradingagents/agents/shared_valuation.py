@@ -516,11 +516,6 @@ def _prepare(state, requests):
             except (ValueError, TypeError, ArithmeticError):
                 built = None
             row["earnings_build"] = built or {"status": "none"}
-            from tradingagents.agents.case_funding import filed_cash
-            # Kept for the decision card only; nothing is added to the lines the agents read.
-            cash = filed_cash(package.facts, next((f for f in package.facts if f.fact_id == row["request"].get("eps_fact_id")), None))
-            if cash:
-                row["filed_cash"] = cash
     priced = [row for row in rows if row["result"]["method"] == "revenue_case"]
     for row in priced:
         row["reference_position"] = reference_position(row, state)
